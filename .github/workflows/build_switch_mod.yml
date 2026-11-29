@@ -27,9 +27,7 @@ jobs:
           elif [ -f /opt/devkitpro/cmake/Switch.cmake ]; then
             TOOLCHAIN_ARG="-DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake"
           fi
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CXX_FLAGS="-include cstdio -include cstdint -fpermissive" \
-            $TOOLCHAIN_ARG
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release $TOOLCHAIN_ARG
           cmake --build build -j$(nproc)
 
       - name: Empaquetar para Emuladores (Lichii/Yuzu/Ryujinx) y Switch (Atmosphere)
