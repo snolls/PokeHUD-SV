@@ -1,0 +1,79 @@
+name: Compilar PokeHUD ES (Switch y Emuladores)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-switch:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkita64:latest
+
+    steps:
+      - name: Checkout proyecto
+        uses: actions/checkout@v4
+
+      - name: Instalar CMake y Ninja
+        run: |
+          apt-get update && apt-get install -y cmake ninja-build python3
+
+      - name: Compilar PokeHUD_ES (Purpura y Escarlata)
+        run: |
+          TOOLCHAIN_ARG=""
+          if [ -f cmake/toolchain.cmake ]; then
+            TOOLCHAIN_ARG="-DCMAKE_TOOLCHAIN_FILE=cmake/toolchain.cmake"
+          elif [ -f /opt/devkitpro/cmake/Switch.cmake ]; then
+            TOOLCHAIN_ARG="-DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake"
+          fi
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS="-include cstdio -include cstdint -fpermissive" \
+            $TOOLCHAIN_ARG
+          cmake --build build -j$(nproc)
+
+      - name: Empaquetar para Emuladores (Lichii/Yuzu/Ryujinx) y Switch (Atmosphere)
+        run: |
+          mkdir -p dist/Emulador/PokeHUD_Purpura/exefs
+          mkdir -p dist/Emulador/PokeHUD_Escarlata/exefs
+          mkdir -p dist/Switch_Atmosphere/atmosphere/contents/01008F6008C5E000/exefs
+          mkdir -p dist/Switch_Atmosphere/atmosphere/contents/0100A3D008C5C000/exefs
+
+          echo "=== Archivos generados en build ==="
+          find build -maxdepth 4 -type f \( -name "subsdk9" -o -name "*.npdm" -o -name "*.nso" \)
+
+          # Copiar salida de Violet (Purpura)
+          VIOLET_DIR=$(find build -type d -iname "*Violet*" | head -n 1 || true)
+          if [ -n "$VIOLET_DIR" ]; then
+            find "$VIOLET_DIR" -type f \( -name "subsdk9" -o -name "*.npdm" \) -exec cp {} dist/Emulador/PokeHUD_Purpura/exefs/ \;
+            cp -r dist/Emulador/PokeHUD_Purpura/exefs/* dist/Switch_Atmosphere/atmosphere/contents/01008F6008C5E000/exefs/ || true
+          fi
+
+          # Copiar salida de Scarlet (Escarlata)
+          SCARLET_DIR=$(find build -type d -iname "*Scarlet*" | head -n 1 || true)
+          if [ -n "$SCARLET_DIR" ]; then
+            find "$SCARLET_DIR" -type f \( -name "subsdk9" -o -name "*.npdm" \) -exec cp {} dist/Emulador/PokeHUD_Escarlata/exefs/ \;
+            cp -r dist/Emulador/PokeHUD_Escarlata/exefs/* dist/Switch_Atmosphere/atmosphere/contents/0100A3D008C5C000/exefs/ || true
+          fi
+
+          # Fallback: copiar cualquier subsdk9/npdm generado
+          if [ -z "$(ls -A dist/Emulador/PokeHUD_Purpura/exefs)" ]; then
+            find build -type f \( -name "subsdk9" -o -name "*.npdm" -o -name "*.nso" \) -exec cp {} dist/Emulador/PokeHUD_Purpura/exefs/ \;
+            cp -r dist/Emulador/PokeHUD_Purpura/exefs/* dist/Switch_Atmosphere/atmosphere/contents/01008F6008C5E000/exefs/ || true
+          fi
+
+          # Incluir romfs del proyecto si existe
+          if [ -d romfs ] && [ -n "$(ls -A romfs)" ]; then
+            mkdir -p dist/Emulador/PokeHUD_Purpura/romfs dist/Emulador/PokeHUD_Escarlata/romfs
+            cp -r romfs/* dist/Emulador/PokeHUD_Purpura/romfs/
+            cp -r romfs/* dist/Emulador/PokeHUD_Escarlata/romfs/
+            cp -r romfs/* dist/Switch_Atmosphere/atmosphere/contents/01008F6008C5E000/romfs/ || true
+          fi
+
+          ls -laR dist
+
+      - name: Subir artefacto PokeHUD_ES_Switch_y_Emulador
+        uses: actions/upload-artifact@v4
+        with:
+          name: PokeHUD_ES_Switch_y_Emulador
+          path: dist
