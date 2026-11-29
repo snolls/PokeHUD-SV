@@ -13,13 +13,19 @@ jobs:
       - name: Checkout proyecto
         uses: actions/checkout@v4
 
-      - name: Instalar Clang 20, LLD 20, CMake, Ninja y Python 3.12 venv
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar Clang 20, LLD 20, CMake y Ninja
         run: |
           sudo apt-get update
-          sudo apt-get install -y wget lsb-release software-properties-common gnupg cmake ninja-build python3.12 python3.12-venv python3-pip build-essential git curl
+          sudo apt-get install -y wget lsb-release gnupg cmake ninja-build build-essential git curl
           if ! command -v clang-20 >/dev/null 2>&1; then
+            CODENAME=$(lsb_release -cs)
             wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
-            echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-20 main" | sudo tee /etc/apt/sources.list.d/llvm-20.list
+            echo "deb http://apt.llvm.org/${CODENAME}/ llvm-toolchain-${CODENAME}-20 main" | sudo tee /etc/apt/sources.list.d/llvm-20.list
             sudo apt-get update
             sudo apt-get install -y clang-20 lld-20 llvm-20
           else
