@@ -106,6 +106,15 @@ jobs:
           sed -i 's|set(CMAKE_C_COMPILER "${CLANG_DIR}/clang")|set(CMAKE_C_COMPILER "/tmp/llvm20-bin/clang")|g' cmake/toolchain.cmake
           sed -i 's|set(CMAKE_CXX_COMPILER "${CLANG_DIR}/clang++")|set(CMAKE_CXX_COMPILER "/tmp/llvm20-bin/clang++")|g' cmake/toolchain.cmake
 
+          # Fix HK_ASSERT_MSG para LibHakkun nuevo (abortImpl -> HK_ABORT_UNLESS)
+          python3.12 -c '
+          p = "src/common/src/util/common_utils.h"
+          txt = open(p).read()
+          old = txt[txt.index("#define HK_ASSERT_MSG"):txt.index("} while (0)") + len("} while (0)")]
+          txt = txt.replace(old, "#include <hk/diag/diag.h>\n#define HK_ASSERT_MSG(CONDITION, MSG) HK_ABORT_UNLESS(CONDITION, MSG)")
+          open(p, "w").write(txt)
+          '
+
           # Slot subsdk8 para convivir 100% con Dynamic FPS (subsdk9)
           sed -i 's/create_nso(\${variant} "subsdk9")/create_nso(\${variant} "subsdk8")/g' cmake/modules.cmake
 
