@@ -1,0 +1,43 @@
+name: Compilar Mod Switch (PokéHUD ES)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-switch:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkita64:latest
+
+    steps:
+      - name: Descargar proyecto
+        uses: actions/checkout@v4
+
+      - name: Clonar base SV-Exlaunch y Dear ImGui
+        run: |
+          git clone --depth 1 --recursive https://github.com/Martmists-GH/SV-Exlaunch.git /tmp/sv-exlaunch
+          git clone --depth 1 https://github.com/ocornut/imgui.git PokeHUD_SV_ES/external/imgui
+
+      - name: Inyectar código fuente PokéHUD ES en SV-Exlaunch
+        run: |
+          cp -r PokeHUD_SV_ES/source/* /tmp/sv-exlaunch/source/program/
+          mkdir -p /tmp/sv-exlaunch/romfs
+          cp -r PokeHUD_SV_ES/romfs/* /tmp/sv-exlaunch/romfs/
+
+      - name: Compilar subsdk9 (AArch64 Switch NSO)
+        working-directory: /tmp/sv-exlaunch
+        run: |
+          make -j$(nproc)
+
+      - name: Empaquetar mod listo para Lichii (Púrpura y Escarlata)
+        run: |
+          mkdir -p dist/PokeHUD_SV_ES/exefs dist/PokeHUD_SV_ES/romfs
+          cp /tmp/sv-exlaunch/deploy/exefs/* dist/PokeHUD_SV_ES/exefs/
+          cp -r PokeHUD_SV_ES/romfs/* dist/PokeHUD_SV_ES/romfs/
+
+      - name: Subir artefacto listo para Lichii
+        uses: actions/upload-artifact@v4
+        with:
+          name: PokeHUD_SV_ES_Lichii
+          path: dist/PokeHUD_SV_ES
