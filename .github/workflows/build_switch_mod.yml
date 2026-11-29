@@ -55,8 +55,9 @@ jobs:
         run: |
           git clone --depth 1 --recursive https://github.com/Martmists-GH/switch-mods.git /tmp/switch-mods
 
-      - name: Cachear STL compilado (musl + libc++)
-        uses: actions/cache@v4
+      - name: Restaurar caché STL (musl + libc++)
+        id: stl-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             /tmp/switch-mods/lib/std
@@ -79,9 +80,21 @@ jobs:
             .python_env/bin/python tools/setup_libcxx.py
           fi
           if [ ! -f "tools/sail" ]; then
+            sed -i 's|lib/hakkun/hakkun/sail|lib/hakkun/sail|g' tools/setup_sail.py
             .python_env/bin/python tools/setup_sail.py
           fi
           ls -la lib/std/libc.a lib/std/libc++.a tools/sail
+
+      - name: Guardar caché STL (incluso si falla paso posterior)
+        if: always() && steps.stl-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /tmp/switch-mods/lib/std
+            /tmp/switch-mods/tools/sail
+            /tmp/switch-mods/tools/compress_font
+            /tmp/switch-mods/.python_env
+          key: switch-mods-stl-clang20-v1
 
       - name: Inyectar mod PokeHUD_ES (slot subsdk8 compatible con Dynamic FPS)
         run: |
