@@ -1,4 +1,4 @@
-name: Compilar PokeHUD ES v4.0.0 (Hakkun + Clang)
+name: Compilar PokeHUD ES v4.0.0 (Hakkun + Clang 20)
 
 on:
   push:
@@ -8,60 +8,100 @@ on:
 jobs:
   build-switch:
     runs-on: ubuntu-latest
-    container:
-      image: devkitpro/devkita64:latest
 
     steps:
       - name: Checkout proyecto
         uses: actions/checkout@v4
 
-      - name: Instalar Clang, LLD, CMake, Ninja, Python venv y build-essential
+      - name: Instalar Clang 20, LLD 20, CMake, Ninja y Python 3.12 venv
         run: |
-          apt-get update
-          apt-get install -y clang lld llvm cmake ninja-build python3 python3-pip python3-venv build-essential git curl
+          sudo apt-get update
+          sudo apt-get install -y wget lsb-release software-properties-common gnupg cmake ninja-build python3.12 python3.12-venv python3-pip build-essential git curl
+          if ! command -v clang-20 >/dev/null 2>&1; then
+            wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
+            echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-20 main" | sudo tee /etc/apt/sources.list.d/llvm-20.list
+            sudo apt-get update
+            sudo apt-get install -y clang-20 lld-20 llvm-20
+          else
+            sudo apt-get install -y lld-20 llvm-20 || true
+          fi
+          mkdir -p /tmp/llvm20-bin
+          for tool in clang clang++ lld ld.lld llvm-ar llvm-ranlib llvm-objcopy llvm-strip; do
+            if [ -x "/usr/bin/${tool}-20" ]; then
+              ln -sf "/usr/bin/${tool}-20" "/tmp/llvm20-bin/${tool}"
+            elif [ -x "/usr/lib/llvm-20/bin/${tool}" ]; then
+              ln -sf "/usr/lib/llvm-20/bin/${tool}" "/tmp/llvm20-bin/${tool}"
+            fi
+          done
+          echo "/tmp/llvm20-bin" >> $GITHUB_PATH
+          /tmp/llvm20-bin/clang --version
+          python3.12 --version
+
+      - name: Extraer switch-tools (elf2nso, npdmtool) desde devkitpro
+        run: |
+          docker create --name dkp devkitpro/devkita64:latest
+          docker cp dkp:/opt/devkitpro/tools/bin /tmp/switch-tools
+          docker rm dkp
+          ls -la /tmp/switch-tools
+          echo "SWITCHTOOLS=/tmp/switch-tools" >> $GITHUB_ENV
 
       - name: Clonar framework switch-mods (SDK_PAST_1300 / v4.0.0)
         run: |
           git clone --depth 1 --recursive https://github.com/Martmists-GH/switch-mods.git /tmp/switch-mods
 
-      - name: Inyectar mod PokeHUD_ES (slot subsdk8 para convivir con Dynamic FPS)
+      - name: Cachear STL compilado (musl + libc++)
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/switch-mods/lib/std
+            /tmp/switch-mods/tools/sail
+            /tmp/switch-mods/tools/compress_font
+            /tmp/switch-mods/.python_env
+          key: switch-mods-stl-clang20-v1
+
+      - name: Preparar Python 3.12 venv, STL (musl + libc++) y Sail
+        working-directory: /tmp/switch-mods
+        run: |
+          if [ ! -d ".python_env" ]; then
+            python3.12 -m venv .python_env
+            .python_env/bin/python -m pip install lz4 jsonschema jinja2 websockets
+          fi
+          if [ ! -f "lib/std/libc.a" ] || [ ! -f "lib/std/libc++.a" ]; then
+            rm -rf lib/std
+            .python_env/bin/python tools/setup_libcxx.py
+          fi
+          if [ ! -f "tools/sail" ]; then
+            .python_env/bin/python tools/setup_sail.py
+          fi
+          ls -la lib/std/libc.a lib/std/libc++.a tools/sail
+
+      - name: Inyectar mod PokeHUD_ES (slot subsdk8 compatible con Dynamic FPS)
         run: |
           REPO_DIR="$PWD"
           cd /tmp/switch-mods
 
-          # Usar subsdk8 para no chocar con Dynamic FPS (subsdk9)
+          # Slot subsdk8 para convivir 100% con Dynamic FPS (subsdk9)
           sed -i 's/create_nso(\${variant} "subsdk9")/create_nso(\${variant} "subsdk8")/g' cmake/modules.cmake
 
-          # Copiar nuestro mod limpio
           mkdir -p src/pokemon_sv/mod_pokehud_es/romfs
           cp -r "$REPO_DIR/mod_pokehud_es/src" src/pokemon_sv/mod_pokehud_es/
 
-          # Registrar target PokeHUD_ES en pokemon_sv/CMakeLists.txt
-          cat << 'EOF' >> src/pokemon_sv/CMakeLists.txt
-
-          # PokeHUD ES (Purpura y Escarlata v4.0.0)
+          python3.12 -c '
+          p = "src/pokemon_sv/CMakeLists.txt"
+          txt = open(p).read() + """
           create_mod(
               PokeHUD_ES
               mod_pokehud_es
               WITH_VARIANTS
               WITH_IMGUI
               SDK_PAST_1300
+              SOURCE_SHALLOW "${CMAKE_SOURCE_DIR}/lib/lua"
           )
-
-          create_mod_variant(
-              PokeHUD_ES
-              Violet
-              01008F6008C5E000
-              "Pokemon Violet"
-          )
-
-          create_mod_variant(
-              PokeHUD_ES
-              Scarlet
-              0100A3D008C5C000
-              "Pokemon Scarlet"
-          )
-          EOF
+          create_mod_variant(PokeHUD_ES Violet 01008F6008C5E000 "Pokemon Violet")
+          create_mod_variant(PokeHUD_ES Scarlet 0100A3D008C5C000 "Pokemon Scarlet")
+          """
+          open(p, "w").write(txt)
+          '
 
       - name: Compilar PokeHUD_ES_Violet y PokeHUD_ES_Scarlet
         working-directory: /tmp/switch-mods
@@ -76,11 +116,10 @@ jobs:
           mkdir -p "$REPO_DIR/dist_switch/atmosphere/contents/01008F6008C5E000/exefs" "$REPO_DIR/dist_switch/atmosphere/contents/01008F6008C5E000/romfs/shaders"
           mkdir -p "$REPO_DIR/dist_switch/atmosphere/contents/0100A3D008C5C000/exefs" "$REPO_DIR/dist_switch/atmosphere/contents/0100A3D008C5C000/romfs/shaders"
 
-          echo "=== Archivos generados ==="
           find /tmp/switch-mods/build -maxdepth 5 -type f \( -name "subsdk8" -o -name "main.npdm" -o -name "imgui.bin" \)
 
           VIOLET_SUB=$(find /tmp/switch-mods/build -path "*Violet*" -name "subsdk8" | head -n 1)
-          SCARLET_SUB=$(find /tmp/switch-mods/build -path "*Scarlet*" -name "subsdk8" | head -n 1)
+          SCARLET_SUB=$(find /tmp/switch-mods/build -path "*Scarlet*" -name "subsdk8" | head -n 1 || true)
           VIOLET_NPDM=$(find /tmp/switch-mods/build -path "*Violet*" -name "main.npdm" | head -n 1 || true)
           SCARLET_NPDM=$(find /tmp/switch-mods/build -path "*Scarlet*" -name "main.npdm" | head -n 1 || true)
           IMGUI_BIN=$(find /tmp/switch-mods -name "imgui.bin" | head -n 1 || true)
