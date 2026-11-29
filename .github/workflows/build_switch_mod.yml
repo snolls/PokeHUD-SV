@@ -23,15 +23,16 @@ jobs:
         run: |
           git clone --depth 1 --recursive https://github.com/Martmists-GH/SV-Exlaunch.git /tmp/sv-exlaunch
 
-      - name: Configurar e inyectar PokéHUD ES
+      - name: Configurar, parchear GCC 15 e inyectar PokéHUD ES
         run: |
           REPO_DIR="$PWD"
           cd /tmp/sv-exlaunch
           if [ -f config.cmake.template ]; then cp config.cmake.template config.cmake; fi
-          mkdir -p src/pokehud
-          cp -r "$REPO_DIR/PokeHUD_SV_ES/source/"* src/pokehud/
-          ls -la
-          ls -la cmake/ || true
+          # Fix compatibilidad GCC 15 (std::vsnprintf / cstdint)
+          sed -i '1i #include <cstdio>\n#include <cstdint>' src/common/exlaunch/diag/abort.cpp
+          mkdir -p src/mod/pokehud
+          cp -r "$REPO_DIR/PokeHUD_SV_ES/source/"* src/mod/pokehud/
+          ls -la src/mod
 
       - name: Compilar con CMake (devkitA64)
         working-directory: /tmp/sv-exlaunch
@@ -42,7 +43,9 @@ jobs:
           elif [ -f /opt/devkitpro/cmake/Switch.cmake ]; then
             TOOLCHAIN_ARG="-DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake"
           fi
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release $TOOLCHAIN_ARG
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS="-include cstdio -include cstdint" \
+            $TOOLCHAIN_ARG
           cmake --build build -j$(nproc)
 
       - name: Empaquetar mod listo para Lichii
