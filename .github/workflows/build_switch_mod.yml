@@ -74,6 +74,8 @@ jobs:
           fi
           if [ ! -f "lib/std/libc.a" ] || [ ! -f "lib/std/libc++.a" ]; then
             rm -rf lib/std
+            # Desactivar tests/benchmarks de libcxx para evitar find_package(Clang) roto en runner
+            sed -i "s/'-DLIBCXX_ENABLE_SHARED=OFF',/'-DLIBCXX_ENABLE_SHARED=OFF', '-DLIBCXX_INCLUDE_TESTS=OFF', '-DLIBCXX_INCLUDE_BENCHMARKS=OFF', '-DLIBCXXABI_INCLUDE_TESTS=OFF', '-DLIBUNWIND_INCLUDE_TESTS=OFF',/g" tools/setup_libcxx.py
             .python_env/bin/python tools/setup_libcxx.py
           fi
           if [ ! -f "tools/sail" ]; then
