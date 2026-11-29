@@ -30,48 +30,33 @@ jobs:
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release $TOOLCHAIN_ARG
           cmake --build build -j$(nproc)
 
-      - name: Empaquetar para Emuladores (Lichii/Yuzu/Ryujinx) y Switch (Atmosphere)
+      - name: Empaquetar mod limpio para Lichii (Purpura) y Switch (Atmosphere)
         run: |
-          mkdir -p dist/Emulador/PokeHUD_Purpura/exefs
-          mkdir -p dist/Emulador/PokeHUD_Escarlata/exefs
-          mkdir -p dist/Switch_Atmosphere/atmosphere/contents/01008F6008C5E000/exefs
-          mkdir -p dist/Switch_Atmosphere/atmosphere/contents/0100A3D008C5C000/exefs
+          mkdir -p dist_purpura/PokeHUD_Purpura/exefs dist_purpura/PokeHUD_Purpura/romfs
+          mkdir -p dist_switch/atmosphere/contents/01008F6008C5E000/exefs dist_switch/atmosphere/contents/01008F6008C5E000/romfs
+          mkdir -p dist_switch/atmosphere/contents/0100A3D008C5C000/exefs dist_switch/atmosphere/contents/0100A3D008C5C000/romfs
 
-          echo "=== Archivos generados en build ==="
-          find build -maxdepth 4 -type f \( -name "subsdk9" -o -name "*.npdm" -o -name "*.nso" \)
+          cp build/PokeHUD_ES_Violet_out/subsdk8 dist_purpura/PokeHUD_Purpura/exefs/
+          cp -r romfs/* dist_purpura/PokeHUD_Purpura/romfs/
 
-          # Copiar salida de Violet (Purpura)
-          VIOLET_DIR=$(find build -type d -iname "*Violet*" | head -n 1 || true)
-          if [ -n "$VIOLET_DIR" ]; then
-            find "$VIOLET_DIR" -type f \( -name "subsdk9" -o -name "*.npdm" \) -exec cp {} dist/Emulador/PokeHUD_Purpura/exefs/ \;
-            cp -r dist/Emulador/PokeHUD_Purpura/exefs/* dist/Switch_Atmosphere/atmosphere/contents/01008F6008C5E000/exefs/ || true
-          fi
+          cp build/PokeHUD_ES_Violet_out/subsdk8 dist_switch/atmosphere/contents/01008F6008C5E000/exefs/
+          cp build/PokeHUD_ES_Violet_out/main.npdm dist_switch/atmosphere/contents/01008F6008C5E000/exefs/
+          cp -r romfs/* dist_switch/atmosphere/contents/01008F6008C5E000/romfs/
 
-          # Copiar salida de Scarlet (Escarlata)
-          SCARLET_DIR=$(find build -type d -iname "*Scarlet*" | head -n 1 || true)
-          if [ -n "$SCARLET_DIR" ]; then
-            find "$SCARLET_DIR" -type f \( -name "subsdk9" -o -name "*.npdm" \) -exec cp {} dist/Emulador/PokeHUD_Escarlata/exefs/ \;
-            cp -r dist/Emulador/PokeHUD_Escarlata/exefs/* dist/Switch_Atmosphere/atmosphere/contents/0100A3D008C5C000/exefs/ || true
-          fi
+          cp build/PokeHUD_ES_Scarlet_out/subsdk8 dist_switch/atmosphere/contents/0100A3D008C5C000/exefs/
+          cp build/PokeHUD_ES_Scarlet_out/main.npdm dist_switch/atmosphere/contents/0100A3D008C5C000/exefs/
+          cp -r romfs/* dist_switch/atmosphere/contents/0100A3D008C5C000/romfs/
 
-          # Fallback: copiar cualquier subsdk9/npdm generado
-          if [ -z "$(ls -A dist/Emulador/PokeHUD_Purpura/exefs)" ]; then
-            find build -type f \( -name "subsdk9" -o -name "*.npdm" -o -name "*.nso" \) -exec cp {} dist/Emulador/PokeHUD_Purpura/exefs/ \;
-            cp -r dist/Emulador/PokeHUD_Purpura/exefs/* dist/Switch_Atmosphere/atmosphere/contents/01008F6008C5E000/exefs/ || true
-          fi
+          ls -laR dist_purpura dist_switch
 
-          # Incluir romfs del proyecto si existe
-          if [ -d romfs ] && [ -n "$(ls -A romfs)" ]; then
-            mkdir -p dist/Emulador/PokeHUD_Purpura/romfs dist/Emulador/PokeHUD_Escarlata/romfs
-            cp -r romfs/* dist/Emulador/PokeHUD_Purpura/romfs/
-            cp -r romfs/* dist/Emulador/PokeHUD_Escarlata/romfs/
-            cp -r romfs/* dist/Switch_Atmosphere/atmosphere/contents/01008F6008C5E000/romfs/ || true
-          fi
-
-          ls -laR dist
-
-      - name: Subir artefacto PokeHUD_ES_Switch_y_Emulador
+      - name: Subir artefacto Emulador (Lichii/Yuzu/Ryujinx) - Purpura
         uses: actions/upload-artifact@v4
         with:
-          name: PokeHUD_ES_Switch_y_Emulador
-          path: dist
+          name: PokeHUD_Purpura_Emulador
+          path: dist_purpura
+
+      - name: Subir artefacto Switch Real (Atmosphere)
+        uses: actions/upload-artifact@v4
+        with:
+          name: PokeHUD_ES_Switch_Atmosphere
+          path: dist_switch

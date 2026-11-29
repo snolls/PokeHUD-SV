@@ -8,7 +8,7 @@ set(FTP_USER none)
 set(FTP_PASS none)
 
 add_module(
-        9
+        8
         PokeHUD_ES
         INCLUDE include/lua
                 include/nn

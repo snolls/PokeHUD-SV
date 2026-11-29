@@ -241,14 +241,22 @@ INPUT_HOOK(JoyDualState);
 INPUT_HOOK(JoyLeftState);
 INPUT_HOOK(JoyRightState);
 
+template<typename HookT>
+static void installHookIfFound(const char* sym) {
+    uintptr_t addr = 0;
+    if (R_SUCCEEDED(nn::ro::LookupSymbol(&addr, sym)) && addr != 0) {
+        HookT::InstallAtPtr(addr);
+    }
+}
+
 void exl_imgui_main() {
     nn::ro::LookupSymbol(reinterpret_cast<uintptr_t *>(&mallocFuncPtr), "malloc");
     nn::ro::LookupSymbol(reinterpret_cast<uintptr_t *>(&freeFuncPtr), "free");
-    NvnBootstrapHook::InstallAtSymbol("nvnBootstrapLoader");
 
-    DisableFullKeyState::InstallAtSymbol("_ZN2nn3hid6detail13GetNpadStatesEPiPNS0_16NpadFullKeyStateEiRKj");
-    DisableHandheldState::InstallAtSymbol("_ZN2nn3hid6detail13GetNpadStatesEPiPNS0_17NpadHandheldStateEiRKj");
-    DisableJoyDualState::InstallAtSymbol("_ZN2nn3hid6detail13GetNpadStatesEPiPNS0_16NpadJoyDualStateEiRKj");
-    DisableJoyLeftState::InstallAtSymbol("_ZN2nn3hid6detail13GetNpadStatesEPiPNS0_16NpadJoyLeftStateEiRKj");
-    DisableJoyRightState::InstallAtSymbol("_ZN2nn3hid6detail13GetNpadStatesEPiPNS0_17NpadJoyRightStateEiRKj");
+    installHookIfFound<NvnBootstrapHook>("nvnBootstrapLoader");
+    installHookIfFound<DisableFullKeyState>("_ZN2nn3hid6detail13GetNpadStatesEPiPNS0_16NpadFullKeyStateEiRKj");
+    installHookIfFound<DisableHandheldState>("_ZN2nn3hid6detail13GetNpadStatesEPiPNS0_17NpadHandheldStateEiRKj");
+    installHookIfFound<DisableJoyDualState>("_ZN2nn3hid6detail13GetNpadStatesEPiPNS0_16NpadJoyDualStateEiRKj");
+    installHookIfFound<DisableJoyLeftState>("_ZN2nn3hid6detail13GetNpadStatesEPiPNS0_16NpadJoyLeftStateEiRKj");
+    installHookIfFound<DisableJoyRightState>("_ZN2nn3hid6detail13GetNpadStatesEPiPNS0_17NpadJoyRightStateEiRKj");
 }
