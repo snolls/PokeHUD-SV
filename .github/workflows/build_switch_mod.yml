@@ -1,4 +1,4 @@
-name: Compilar PokeHUD ES (Switch y Emuladores)
+name: Compilar PokeHUD ES v4.0.0 (Hakkun + Clang)
 
 on:
   push:
@@ -8,54 +8,105 @@ on:
 jobs:
   build-switch:
     runs-on: ubuntu-latest
-    container:
-      image: devkitpro/devkita64:latest
 
     steps:
       - name: Checkout proyecto
         uses: actions/checkout@v4
 
-      - name: Instalar CMake y Ninja
+      - name: Instalar Clang, LLD, CMake y Ninja
         run: |
-          apt-get update && apt-get install -y cmake ninja-build python3
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm cmake ninja-build python3 python3-pip git
 
-      - name: Compilar PokeHUD_ES (Purpura y Escarlata)
+      - name: Clonar framework switch-mods (SDK_PAST_1300 / v4.0.0)
         run: |
-          TOOLCHAIN_ARG=""
-          if [ -f cmake/toolchain.cmake ]; then
-            TOOLCHAIN_ARG="-DCMAKE_TOOLCHAIN_FILE=cmake/toolchain.cmake"
-          elif [ -f /opt/devkitpro/cmake/Switch.cmake ]; then
-            TOOLCHAIN_ARG="-DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake"
+          git clone --depth 1 --recursive https://github.com/Martmists-GH/switch-mods.git /tmp/switch-mods
+
+      - name: Inyectar mod PokeHUD_ES (slot subsdk8 para convivir con Dynamic FPS)
+        run: |
+          REPO_DIR="$PWD"
+          cd /tmp/switch-mods
+
+          # Usar subsdk8 para no chocar con Dynamic FPS (subsdk9)
+          sed -i 's/create_nso(\${variant} "subsdk9")/create_nso(\${variant} "subsdk8")/g' cmake/modules.cmake
+
+          # Copiar nuestro mod limpio
+          mkdir -p src/pokemon_sv/mod_pokehud_es/romfs
+          cp -r "$REPO_DIR/mod_pokehud_es/src" src/pokemon_sv/mod_pokehud_es/
+
+          # Registrar target PokeHUD_ES en pokemon_sv/CMakeLists.txt
+          cat << 'EOF' >> src/pokemon_sv/CMakeLists.txt
+
+          # PokeHUD ES (Purpura y Escarlata v4.0.0)
+          create_mod(
+              PokeHUD_ES
+              mod_pokehud_es
+              WITH_VARIANTS
+              WITH_IMGUI
+              SDK_PAST_1300
+          )
+
+          create_mod_variant(
+              PokeHUD_ES
+              Violet
+              01008F6008C5E000
+              "Pokemon Violet"
+          )
+
+          create_mod_variant(
+              PokeHUD_ES
+              Scarlet
+              0100A3D008C5C000
+              "Pokemon Scarlet"
+          )
+          EOF
+
+      - name: Compilar PokeHUD_ES_Violet y PokeHUD_ES_Scarlet
+        working-directory: /tmp/switch-mods
+        run: |
+          cmake -S . -B build -G Ninja --toolchain=cmake/toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target PokeHUD_ES_Violet_all PokeHUD_ES_Scarlet_all -j$(nproc) || cmake --build build --target PokeHUD_ES_Violet PokeHUD_ES_Scarlet -j$(nproc)
+
+      - name: Empaquetar para Emulador (compatible con Dynamic FPS) y Switch Real
+        run: |
+          REPO_DIR="$PWD"
+          mkdir -p "$REPO_DIR/dist_purpura/PokeHUD_Purpura/exefs" "$REPO_DIR/dist_purpura/PokeHUD_Purpura/romfs/shaders"
+          mkdir -p "$REPO_DIR/dist_switch/atmosphere/contents/01008F6008C5E000/exefs" "$REPO_DIR/dist_switch/atmosphere/contents/01008F6008C5E000/romfs/shaders"
+          mkdir -p "$REPO_DIR/dist_switch/atmosphere/contents/0100A3D008C5C000/exefs" "$REPO_DIR/dist_switch/atmosphere/contents/0100A3D008C5C000/romfs/shaders"
+
+          echo "=== Archivos generados ==="
+          find /tmp/switch-mods/build -maxdepth 5 -type f \( -name "subsdk8" -o -name "main.npdm" -o -name "imgui.bin" \)
+
+          VIOLET_SUB=$(find /tmp/switch-mods/build -path "*Violet*" -name "subsdk8" | head -n 1)
+          SCARLET_SUB=$(find /tmp/switch-mods/build -path "*Scarlet*" -name "subsdk8" | head -n 1)
+          VIOLET_NPDM=$(find /tmp/switch-mods/build -path "*Violet*" -name "main.npdm" | head -n 1 || true)
+          SCARLET_NPDM=$(find /tmp/switch-mods/build -path "*Scarlet*" -name "main.npdm" | head -n 1 || true)
+          IMGUI_BIN=$(find /tmp/switch-mods -name "imgui.bin" | head -n 1 || true)
+
+          # Emulador: SOLO subsdk8 + imgui.bin (sin main.npdm para no pisar Dynamic FPS)
+          cp "$VIOLET_SUB" "$REPO_DIR/dist_purpura/PokeHUD_Purpura/exefs/subsdk8"
+          if [ -n "$IMGUI_BIN" ]; then cp "$IMGUI_BIN" "$REPO_DIR/dist_purpura/PokeHUD_Purpura/romfs/shaders/imgui.bin"; fi
+
+          # Switch Real (Atmosphere)
+          cp "$VIOLET_SUB" "$REPO_DIR/dist_switch/atmosphere/contents/01008F6008C5E000/exefs/subsdk8"
+          if [ -n "$VIOLET_NPDM" ]; then cp "$VIOLET_NPDM" "$REPO_DIR/dist_switch/atmosphere/contents/01008F6008C5E000/exefs/main.npdm"; fi
+          if [ -n "$IMGUI_BIN" ]; then cp "$IMGUI_BIN" "$REPO_DIR/dist_switch/atmosphere/contents/01008F6008C5E000/romfs/shaders/imgui.bin"; fi
+
+          if [ -n "$SCARLET_SUB" ]; then
+            cp "$SCARLET_SUB" "$REPO_DIR/dist_switch/atmosphere/contents/0100A3D008C5C000/exefs/subsdk8"
+            if [ -n "$SCARLET_NPDM" ]; then cp "$SCARLET_NPDM" "$REPO_DIR/dist_switch/atmosphere/contents/0100A3D008C5C000/exefs/main.npdm"; fi
+            if [ -n "$IMGUI_BIN" ]; then cp "$IMGUI_BIN" "$REPO_DIR/dist_switch/atmosphere/contents/0100A3D008C5C000/romfs/shaders/imgui.bin"; fi
           fi
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release $TOOLCHAIN_ARG
-          cmake --build build -j$(nproc)
 
-      - name: Empaquetar mod limpio para Lichii (Purpura) y Switch (Atmosphere)
-        run: |
-          mkdir -p dist_purpura/PokeHUD_Purpura/exefs dist_purpura/PokeHUD_Purpura/romfs
-          mkdir -p dist_switch/atmosphere/contents/01008F6008C5E000/exefs dist_switch/atmosphere/contents/01008F6008C5E000/romfs
-          mkdir -p dist_switch/atmosphere/contents/0100A3D008C5C000/exefs dist_switch/atmosphere/contents/0100A3D008C5C000/romfs
+          ls -laR "$REPO_DIR/dist_purpura" "$REPO_DIR/dist_switch"
 
-          cp build/PokeHUD_ES_Violet_out/subsdk8 dist_purpura/PokeHUD_Purpura/exefs/
-          cp -r romfs/* dist_purpura/PokeHUD_Purpura/romfs/
-
-          cp build/PokeHUD_ES_Violet_out/subsdk8 dist_switch/atmosphere/contents/01008F6008C5E000/exefs/
-          cp build/PokeHUD_ES_Violet_out/main.npdm dist_switch/atmosphere/contents/01008F6008C5E000/exefs/
-          cp -r romfs/* dist_switch/atmosphere/contents/01008F6008C5E000/romfs/
-
-          cp build/PokeHUD_ES_Scarlet_out/subsdk8 dist_switch/atmosphere/contents/0100A3D008C5C000/exefs/
-          cp build/PokeHUD_ES_Scarlet_out/main.npdm dist_switch/atmosphere/contents/0100A3D008C5C000/exefs/
-          cp -r romfs/* dist_switch/atmosphere/contents/0100A3D008C5C000/romfs/
-
-          ls -laR dist_purpura dist_switch
-
-      - name: Subir artefacto Emulador (Lichii/Yuzu/Ryujinx) - Purpura
+      - name: Subir PokeHUD_Purpura_Emulador
         uses: actions/upload-artifact@v4
         with:
           name: PokeHUD_Purpura_Emulador
           path: dist_purpura
 
-      - name: Subir artefacto Switch Real (Atmosphere)
+      - name: Subir PokeHUD_ES_Switch_Atmosphere
         uses: actions/upload-artifact@v4
         with:
           name: PokeHUD_ES_Switch_Atmosphere
