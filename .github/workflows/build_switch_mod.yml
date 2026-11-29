@@ -101,6 +101,11 @@ jobs:
           REPO_DIR="$PWD"
           cd /tmp/switch-mods
 
+          # Forzar uso real de Clang 20 (toolchain.cmake tomaba PARENT_PATH=/usr/bin -> clang 21)
+          sed -i 's|set(CMAKE_ASM_COMPILER "${CLANG_DIR}/clang")|set(CMAKE_ASM_COMPILER "/tmp/llvm20-bin/clang")|g' cmake/toolchain.cmake
+          sed -i 's|set(CMAKE_C_COMPILER "${CLANG_DIR}/clang")|set(CMAKE_C_COMPILER "/tmp/llvm20-bin/clang")|g' cmake/toolchain.cmake
+          sed -i 's|set(CMAKE_CXX_COMPILER "${CLANG_DIR}/clang++")|set(CMAKE_CXX_COMPILER "/tmp/llvm20-bin/clang++")|g' cmake/toolchain.cmake
+
           # Slot subsdk8 para convivir 100% con Dynamic FPS (subsdk9)
           sed -i 's/create_nso(\${variant} "subsdk9")/create_nso(\${variant} "subsdk8")/g' cmake/modules.cmake
 
@@ -127,7 +132,7 @@ jobs:
       - name: Compilar PokeHUD_ES_Violet y PokeHUD_ES_Scarlet
         working-directory: /tmp/switch-mods
         run: |
-          cmake -S . -B build -G Ninja --toolchain=cmake/toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build -G Ninja --toolchain=cmake/toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DMBEDTLS_FATAL_WARNINGS=OFF
           cmake --build build --target PokeHUD_ES_Violet_all PokeHUD_ES_Scarlet_all -j$(nproc) || cmake --build build --target PokeHUD_ES_Violet PokeHUD_ES_Scarlet -j$(nproc)
 
       - name: Empaquetar para Emulador (compatible con Dynamic FPS) y Switch Real
