@@ -2,6 +2,7 @@ name: Compilar Mod Switch (PokéHUD ES)
 
 on:
   push:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -11,32 +12,40 @@ jobs:
       image: devkitpro/devkita64:latest
 
     steps:
-      - name: Descargar proyecto
+      - name: Checkout proyecto
         uses: actions/checkout@v4
 
-      - name: Clonar base SV-Exlaunch y Dear ImGui
+      - name: Instalar herramientas CMake y Ninja
+        run: |
+          apt-get update && apt-get install -y cmake ninja-build git python3
+
+      - name: Clonar SV-Exlaunch y Dear ImGui
         run: |
           git clone --depth 1 --recursive https://github.com/Martmists-GH/SV-Exlaunch.git /tmp/sv-exlaunch
-          git clone --depth 1 https://github.com/ocornut/imgui.git PokeHUD_SV_ES/external/imgui
+          git clone --depth 1 https://github.com/ocornut/imgui.git /tmp/imgui
 
-      - name: Inyectar código fuente PokéHUD ES en SV-Exlaunch
+      - name: Configurar e inyectar PokéHUD ES
         run: |
-          cp -r PokeHUD_SV_ES/source/* /tmp/sv-exlaunch/source/program/
-          mkdir -p /tmp/sv-exlaunch/romfs
-          cp -r PokeHUD_SV_ES/romfs/* /tmp/sv-exlaunch/romfs/
+          cd /tmp/sv-exlaunch
+          if [ -f config.cmake.template ]; then cp config.cmake.template config.cmake; fi
+          mkdir -p src/pokehud include/pokehud
+          cp -r ${{ github.workspace }}/PokeHUD_SV_ES/source/* src/pokehud/
+          cp /tmp/imgui/*.h /tmp/imgui/*.cpp include/pokehud/
 
-      - name: Compilar subsdk9 (AArch64 Switch NSO)
+      - name: Compilar con CMake (devkitA64)
         working-directory: /tmp/sv-exlaunch
         run: |
-          make -j$(nproc)
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j$(nproc)
 
-      - name: Empaquetar mod listo para Lichii (Púrpura y Escarlata)
+      - name: Empaquetar mod listo para Lichii
         run: |
           mkdir -p dist/PokeHUD_SV_ES/exefs dist/PokeHUD_SV_ES/romfs
-          cp /tmp/sv-exlaunch/deploy/exefs/* dist/PokeHUD_SV_ES/exefs/
+          find /tmp/sv-exlaunch/build -type f \( -name "subsdk9" -o -name "*.npdm" -o -name "*.nso" \) -exec cp {} dist/PokeHUD_SV_ES/exefs/ \;
           cp -r PokeHUD_SV_ES/romfs/* dist/PokeHUD_SV_ES/romfs/
+          ls -la dist/PokeHUD_SV_ES/exefs
 
-      - name: Subir artefacto listo para Lichii
+      - name: Subir artefacto PokeHUD_SV_ES_Lichii
         uses: actions/upload-artifact@v4
         with:
           name: PokeHUD_SV_ES_Lichii
