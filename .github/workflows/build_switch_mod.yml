@@ -141,7 +141,7 @@ jobs:
       - name: Compilar PokeHUD_ES_Violet y PokeHUD_ES_Scarlet
         working-directory: /tmp/switch-mods
         run: |
-          cmake -S . -B build -G Ninja --toolchain=cmake/toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DMBEDTLS_FATAL_WARNINGS=OFF
+          cmake -S . -B build -G Ninja --toolchain=cmake/toolchain.cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMBEDTLS_FATAL_WARNINGS=OFF
           cmake --build build --target PokeHUD_ES_Violet_all PokeHUD_ES_Scarlet_all -j$(nproc) || cmake --build build --target PokeHUD_ES_Violet PokeHUD_ES_Scarlet -j$(nproc)
 
       - name: Empaquetar para Emulador (compatible con Dynamic FPS) y Switch Real
