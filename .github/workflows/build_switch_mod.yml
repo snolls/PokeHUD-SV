@@ -28,11 +28,17 @@ jobs:
           REPO_DIR="$PWD"
           cd /tmp/sv-exlaunch
           if [ -f config.cmake.template ]; then cp config.cmake.template config.cmake; fi
-          # Fix compatibilidad GCC 15 (std::vsnprintf / cstdint)
+
+          # Fix compatibilidad GCC 15 (cstdio/cstdint y const_cast en TypedStorage)
           sed -i '1i #include <cstdio>\n#include <cstdint>' src/common/exlaunch/diag/abort.cpp
+          sed -i 's/std::construct_at(impl::GetPointerForConstructAt(ts)/std::construct_at(const_cast<std::remove_const_t<T>*>(impl::GetPointerForConstructAt(ts))/g' src/common/exlaunch/util/typed_storage.hpp
+
+          # Copiar código PokéHUD ES dentro de src/mod/
           mkdir -p src/mod/pokehud
           cp -r "$REPO_DIR/PokeHUD_SV_ES/source/"* src/mod/pokehud/
-          ls -la src/mod
+
+          # Inspeccionar ui para enlazar HUD
+          find src/mod/ui -type f
 
       - name: Compilar con CMake (devkitA64)
         working-directory: /tmp/sv-exlaunch
@@ -44,7 +50,7 @@ jobs:
             TOOLCHAIN_ARG="-DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake"
           fi
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CXX_FLAGS="-include cstdio -include cstdint" \
+            -DCMAKE_CXX_FLAGS="-include cstdio -include cstdint -fpermissive" \
             $TOOLCHAIN_ARG
           cmake --build build -j$(nproc)
 
