@@ -18,8 +18,17 @@
 
 namespace pokehud {
 
+struct SlotEnemigo {
+    btl::BattleUnit* unit = nullptr;
+    DatosEnemigoVivo datos{};
+    bool valido = false;
+};
+
 static DatosEnemigoVivo g_vivo;
 static btl::BattleUnit* g_enemyUnit = nullptr;
+static SlotEnemigo g_enemyTeam[6] = {};
+static int g_enemyTeamCount = 0;
+static int g_activeSlot = 0;
 static int g_framesZeroHp = 0;
 
 static constexpr int RECENT_COREPARAM_MAX = 64;
@@ -466,46 +475,87 @@ static void compararContraColeccion(btl::BattleUnit* enemyUnit) {
     }
 }
 
-static void buscarYLeerEnemigo(btl::BattleUnit* unit, void* setupParam) {
+static void activarSlotEnemigo(int slot) {
+    if (slot < 0 || slot >= 6 || !g_enemyTeam[slot].valido) return;
+    g_activeSlot = slot;
+    g_enemyUnit = g_enemyTeam[slot].unit;
+    g_vivo = g_enemyTeam[slot].datos;
+    g_vivo.slotActivo = slot;
+    g_vivo.totalEnemigos = g_enemyTeamCount > 0 ? g_enemyTeamCount : 1;
+    g_vivo.enCombate = true;
+    g_framesZeroHp = 0;
+
+    if (isReadable(reinterpret_cast<uintptr_t>(g_enemyUnit), 0x60)) {
+        auto& f = g_enemyUnit->impl()->fields;
+        if (f.hpMax > 0 && f.hpMax <= 9999) {
+            g_vivo.hpMax = f.hpMax;
+            g_vivo.hpActual = f.hp >= 0 ? f.hp : 0;
+        }
+    }
+}
+
+static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
     if (!isReadable(reinterpret_cast<uintptr_t>(unit), 0x60)) return;
 
     auto& fields = unit->impl()->fields;
     short hpMax = fields.hpMax;
     short hpCur = fields.hp;
+    int slot = fields.myID % 6;
+    if (slot < 0 || slot >= 6) slot = 0;
 
-    g_enemyUnit = unit;
-    g_framesZeroHp = 0;
+    // Si llega slot 0, empieza combate nuevo: limpiar equipo rival anterior
+    if (slot == 0) {
+        for (int i = 0; i < 6; ++i) {
+            g_enemyTeam[i] = SlotEnemigo{};
+        }
+        g_enemyTeamCount = 0;
+        g_activeSlot = 0;
+    }
+
+    // Guardar estado actual de g_vivo para no pisar el slot 0 si estamos leyendo slot 1..5
+    DatosEnemigoVivo backup = g_vivo;
+
+    g_vivo = DatosEnemigoVivo{};
     g_vivo.detectado = true;
     g_vivo.enCombate = true;
     g_vivo.hpMax = hpMax > 0 ? hpMax : 1;
     g_vivo.hpActual = hpCur >= 0 ? hpCur : 0;
-    g_vivo.coreParamEncontrado = false;
-    g_vivo.comp = ComparativaColeccion{};
-    g_vivo.combatesDetectados++;
+    g_vivo.combatesDetectados = backup.combatesDetectados + (slot == 0 ? 1 : 0);
 
-    // 1. Escanear BattleUnit completo (0x08..0x780)
+    bool leido = false;
     if (escanearBloquePunteros(reinterpret_cast<uintptr_t>(unit), 0x08, 0x780, hpMax)) {
-        g_vivo.hpActual = hpCur;
-        compararContraColeccion(unit);
-        return;
-    }
-
-    // 2. Escanear setupParam (0x00..0x120)
-    if (escanearBloquePunteros(reinterpret_cast<uintptr_t>(setupParam), 0x00, 0x120, hpMax)) {
-        g_vivo.hpActual = hpCur;
-        compararContraColeccion(unit);
-        return;
-    }
-
-    // 3. Respaldo: CoreParams creados recientemente por CoreParam::ctor2 (ahora descifrando PK9!)
-    for (int k = 0; k < RECENT_COREPARAM_MAX; ++k) {
-        int idx = (g_recentIdx - 1 - k + RECENT_COREPARAM_MAX) % RECENT_COREPARAM_MAX;
-        uintptr_t cp = g_recentCoreParams[idx];
-        if (cp != 0 && intentarLeerCoreParam(cp, hpMax)) {
-            g_vivo.hpActual = hpCur;
-            compararContraColeccion(unit);
-            return;
+        leido = true;
+    } else if (escanearBloquePunteros(reinterpret_cast<uintptr_t>(setupParam), 0x00, 0x120, hpMax)) {
+        leido = true;
+    } else {
+        for (int k = 0; k < RECENT_COREPARAM_MAX; ++k) {
+            int idx = (g_recentIdx - 1 - k + RECENT_COREPARAM_MAX) % RECENT_COREPARAM_MAX;
+            uintptr_t cp = g_recentCoreParams[idx];
+            if (cp != 0 && intentarLeerCoreParam(cp, hpMax)) {
+                leido = true;
+                break;
+            }
         }
+    }
+
+    if (leido) {
+        g_vivo.hpActual = hpCur >= 0 ? hpCur : 0;
+        compararContraColeccion(unit);
+    }
+
+    g_enemyTeam[slot].unit   = unit;
+    g_enemyTeam[slot].datos  = g_vivo;
+    g_enemyTeam[slot].valido = true;
+    if (slot + 1 > g_enemyTeamCount) {
+        g_enemyTeamCount = slot + 1;
+    }
+
+    // Mostrar SIEMPRE el slot 0 (el primero que sale al campo), no el ultimo del equipo!
+    if (slot == 0 || !g_enemyTeam[g_activeSlot].valido) {
+        activarSlotEnemigo(slot);
+    } else {
+        g_vivo = backup;
+        g_vivo.totalEnemigos = g_enemyTeamCount;
     }
 }
 
@@ -520,7 +570,21 @@ void refrescarVidaEnVivo() {
     if (f.hpMax > 0 && f.hpMax <= 9999 && f.hp >= 0 && f.hp <= f.hpMax) {
         g_vivo.hpMax = f.hpMax;
         g_vivo.hpActual = f.hp;
+
         if (f.hp == 0) {
+            // Comprobar si el rival tiene otro Pokemon vivo en su equipo y cambiar automaticamente!
+            for (int i = 0; i < g_enemyTeamCount; ++i) {
+                if (i == g_activeSlot || !g_enemyTeam[i].valido) continue;
+                auto* u = g_enemyTeam[i].unit;
+                if (isReadable(reinterpret_cast<uintptr_t>(u), 0x60)) {
+                    auto& uf = u->impl()->fields;
+                    if (uf.hp > 0 && uf.hpMax > 0 && uf.hp <= uf.hpMax) {
+                        activarSlotEnemigo(i);
+                        return;
+                    }
+                }
+            }
+            // Todos derrotados: ocultar HUD tras ~3s
             g_framesZeroHp++;
             if (g_framesZeroHp > 180) {
                 g_vivo.enCombate = false;
@@ -538,7 +602,7 @@ HkTrampoline<void, btl::BattleUnit*, void*> BattleUnitSetupHook =
     hk::hook::trampoline([](btl::BattleUnit* self, void* setupParam) {
         BattleUnitSetupHook.orig(self, setupParam);
         if (self != nullptr && self->GetClientID() != 0) {
-            buscarYLeerEnemigo(self, setupParam);
+            registrarEnemigoEnEquipo(self, setupParam);
         }
     });
 
@@ -546,9 +610,19 @@ HkTrampoline<void, btl::BattleUnit*, short> BattleUnitHpMinusHook =
     hk::hook::trampoline([](btl::BattleUnit* self, short amount) {
         BattleUnitHpMinusHook.orig(self, amount);
         if (self != nullptr && self->GetClientID() != 0) {
+            // Si golpeas a otro Pokemon del equipo rival (ej. hizo cambio manual), cambiar HUD a ese!
+            if (self != g_enemyUnit) {
+                for (int i = 0; i < g_enemyTeamCount; ++i) {
+                    if (g_enemyTeam[i].valido && g_enemyTeam[i].unit == self) {
+                        activarSlotEnemigo(i);
+                        break;
+                    }
+                }
+            }
             auto& f = self->impl()->fields;
             g_enemyUnit = self;
             g_vivo.detectado = true;
+            g_vivo.enCombate = true;
             if (f.hpMax > 0) g_vivo.hpMax = f.hpMax;
             g_vivo.hpActual = f.hp >= 0 ? f.hp : 0;
         }

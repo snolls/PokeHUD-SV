@@ -261,9 +261,10 @@ static void dibujarTarjetaHUD() {
 
                 ImGui::Spacing();
 
-                // 5. Comparativa contra tus Cajas + Equipo (Capturar o No)
+                // 5. Comparativa contra tus Cajas + Equipo (solo si es salvaje; si es entrenador, mostrar equipo rival)
                 const auto& comp = vivo.comp;
-                bool recomendarCapturar = vivo.shiny || juez.esPerfecto;
+                bool esEntrenador = (vivo.totalEnemigos > 1);
+                bool recomendarCapturar = (!esEntrenador) && (vivo.shiny || juez.esPerfecto);
                 const char* consejoTxt = juez.titulo;
                 ImVec4 consejoBg = juez.esPerfecto
                     ? ImVec4(0.98f, 0.80f, 0.18f, 0.22f)
@@ -273,7 +274,13 @@ static void dibujarTarjetaHUD() {
                     : ImVec4(0.80f, 0.86f, 0.96f, 1.0f);
 
                 char consejoBuf[72];
-                if (comp.escaneado) {
+                if (esEntrenador) {
+                    std::snprintf(consejoBuf, sizeof(consejoBuf), "ENTRENADOR - Pokemon %d / %d",
+                                  vivo.slotActivo + 1, vivo.totalEnemigos);
+                    consejoTxt = consejoBuf;
+                    consejoBg = ImVec4(0.58f, 0.36f, 0.98f, 0.20f);
+                    consejoTx = ImVec4(0.85f, 0.78f, 1.00f, 1.0f);
+                } else if (comp.escaneado) {
                     ImGui::Separator();
                     ImGui::TextDisabled("TU COLECCION (%d Pokemon)", comp.totalPropios);
 

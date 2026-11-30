@@ -23,6 +23,8 @@ struct ComparativaColeccion {
 struct DatosEnemigoVivo {
     bool detectado = false;
     bool enCombate = false;
+    int slotActivo = 0;
+    int totalEnemigos = 1;
     int monsNo = 0;
     int nivel = 0;
     int hpActual = 0;
