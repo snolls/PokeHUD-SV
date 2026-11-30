@@ -20,6 +20,18 @@ struct ComparativaColeccion {
     int mejorTipoPerf31 = 0;
 };
 
+struct InfoPokeball {
+    uint16_t itemId = 0;
+    const char* nombre = "";
+    int cantidad = 0;
+};
+
+struct BolsaPokeballs {
+    bool leida = false;
+    int count = 0;
+    InfoPokeball balls[16];
+};
+
 struct DatosEnemigoVivo {
     bool detectado = false;
     bool enCombate = false;
@@ -40,6 +52,7 @@ struct DatosEnemigoVivo {
     bool coreParamEncontrado = false;
     int combatesDetectados = 0;
     ComparativaColeccion comp;
+    BolsaPokeballs bolsa;
 };
 
 DatosEnemigoVivo& obtenerEnemigoVivo();

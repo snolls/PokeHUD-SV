@@ -4,6 +4,7 @@
 #include "pokedex_full_es.h"
 #include "battle_reader.h"
 
+#include <cmath>
 #include <cstdio>
 
 using namespace ui;
@@ -27,6 +28,151 @@ static ImVec4 colorIV(int iv) {
     if (iv >= 16) return ImVec4(0.36f, 0.68f, 0.98f, 1.0f); // Azul medio
     if (iv >= 1)  return ImVec4(0.58f, 0.64f, 0.74f, 1.0f); // Gris bajo
     return ImVec4(0.94f, 0.34f, 0.34f, 1.0f);               // Rojo 0
+}
+
+static ImVec4 colorCaptura(int pct) {
+    if (pct >= 80) return ImVec4(0.20f, 0.90f, 0.52f, 1.0f);
+    if (pct >= 50) return ImVec4(0.98f, 0.82f, 0.18f, 1.0f);
+    if (pct >= 25) return ImVec4(1.00f, 0.56f, 0.20f, 1.0f);
+    return ImVec4(0.95f, 0.32f, 0.32f, 1.0f);
+}
+
+static const char* nombreCortoBall(uint16_t itemId) {
+    switch (itemId) {
+        case 1:  return "Master";
+        case 2:  return "Ultra";
+        case 3:  return "Super";
+        case 4:  return "Poke";
+        case 6:  return "Malla";
+        case 7:  return "Buceo*";
+        case 8:  return "Nido";
+        case 9:  return "Acopio";
+        case 10: return "Turno";
+        case 11: return "Lujo";
+        case 12: return "Honor";
+        case 13: return "Ocaso*";
+        case 14: return "Sana";
+        case 15: return "Veloz T1";
+        default: return "Ball";
+    }
+}
+
+static float multiplicadorBall(uint16_t itemId, const DatosEnemigoVivo& vivo) {
+    bool esAgua  = (vivo.tipo1 == AGUA  || vivo.tipo2 == AGUA);
+    bool esBicho = (vivo.tipo1 == BICHO || vivo.tipo2 == BICHO);
+    switch (itemId) {
+        case 2:  return 2.0f;                                          // Ultra Ball
+        case 3:  return 1.5f;                                          // Super Ball
+        case 6:  return (esAgua || esBicho) ? 3.5f : 1.0f;             // Malla Ball
+        case 7:  return esAgua ? 3.5f : 1.0f;                          // Buceo Ball (agua)
+        case 8:  return (vivo.nivel > 0 && vivo.nivel < 31)
+                        ? ((41.0f - static_cast<float>(vivo.nivel)) / 10.0f)
+                        : 1.0f;                                        // Nido Ball
+        case 9:  return vivo.comp.tengoEspecie ? 3.5f : 1.0f;          // Acopio Ball
+        case 13: return 3.0f;                                          // Ocaso Ball (noche/cueva)
+        case 15: return 5.0f;                                          // Veloz Ball (Turno 1)
+        default: return 1.0f;                                          // Poke/Lujo/Honor/Sana/Turno T1
+    }
+}
+
+static int calcularProbCaptura(uint16_t itemId, const DatosEnemigoVivo& vivo, int catchRate) {
+    if (itemId == 1) return 100; // Master Ball
+    float hpMax = static_cast<float>(vivo.hpMax > 0 ? vivo.hpMax : 1);
+    float hpCur = static_cast<float>(vivo.hpActual >= 0 ? vivo.hpActual : 0);
+    if (hpCur > hpMax) hpCur = hpMax;
+    if (catchRate < 3) catchRate = 3;
+
+    // Formula oficial Gen 9 (Pokemon Escarlata / Purpura)
+    float hpFactor = (3.0f * hpMax - 2.0f * hpCur) / (3.0f * hpMax);
+    float ballMult = multiplicadorBall(itemId, vivo);
+    float a = hpFactor * static_cast<float>(catchRate) * ballMult;
+    if (a >= 255.0f) return 100;
+    if (a <= 0.0f) return 1;
+
+    float prob = std::pow(a / 255.0f, 0.75f) * 100.0f;
+    int pct = static_cast<int>(prob + 0.5f);
+    if (pct < 1) pct = 1;
+    if (pct > 99) pct = 99;
+    return pct;
+}
+
+static void dibujarSeccionCaptura(const DatosEnemigoVivo& vivo, int catchRate) {
+    struct FilaBall {
+        uint16_t id;
+        const char* nombre;
+        int cantidad;
+        int pct;
+    };
+
+    FilaBall lista[16];
+    int n = 0;
+
+    if (vivo.bolsa.leida && vivo.bolsa.count > 0) {
+        for (int i = 0; i < vivo.bolsa.count && n < 16; ++i) {
+            const auto& b = vivo.bolsa.balls[i];
+            lista[n].id       = b.itemId;
+            lista[n].nombre   = nombreCortoBall(b.itemId);
+            lista[n].cantidad = b.cantidad;
+            lista[n].pct      = calcularProbCaptura(b.itemId, vivo, catchRate);
+            ++n;
+        }
+    } else {
+        // Fallback si no se pudo leer bolsa: mostrar las 4 balls principales
+        static constexpr uint16_t DEF_IDS[4] = { 4, 3, 2, 15 };
+        for (uint16_t id : DEF_IDS) {
+            lista[n].id       = id;
+            lista[n].nombre   = nombreCortoBall(id);
+            lista[n].cantidad = -1;
+            lista[n].pct      = calcularProbCaptura(id, vivo, catchRate);
+            ++n;
+        }
+    }
+
+    // Ordenar: mayor % de captura primero (dejando Master Ball al final para priorizar balls normales)
+    for (int i = 0; i < n; ++i) {
+        for (int j = i + 1; j < n; ++j) {
+            int scoreI = (lista[i].id == 1) ? -1 : lista[i].pct;
+            int scoreJ = (lista[j].id == 1) ? -1 : lista[j].pct;
+            if (scoreJ > scoreI) {
+                FilaBall tmp = lista[i];
+                lista[i] = lista[j];
+                lista[j] = tmp;
+            }
+        }
+    }
+
+    int mostrar = n < 6 ? n : 6;
+    ImGui::Separator();
+    ImGui::TextDisabled("CAPTURA EN VIVO");
+    const char* subCap = (vivo.bolsa.leida && vivo.bolsa.count > 0) ? "Tu bolsa" : "Estimado";
+    float subW = ImGui::CalcTextSize(subCap).x;
+    ImGui::SameLine(ImGui::GetWindowWidth() - subW - 14.0f);
+    ImGui::TextDisabled("%s", subCap);
+
+    float colW = (ImGui::GetWindowWidth() - 38.0f) * 0.5f;
+    for (int i = 0; i < mostrar; ++i) {
+        int col = i % 2;
+        if (col == 1) {
+            ImGui::SameLine(14.0f + colW + 10.0f);
+        }
+
+        ImGui::BeginGroup();
+        if (lista[i].cantidad >= 0) {
+            ImGui::Text("%s", lista[i].nombre);
+            ImGui::SameLine(0.0f, 3.0f);
+            ImGui::TextDisabled("x%d", lista[i].cantidad);
+        } else {
+            ImGui::Text("%s", lista[i].nombre);
+        }
+
+        char pctTxt[12];
+        std::snprintf(pctTxt, sizeof(pctTxt), "%d%%", lista[i].pct);
+        float pctW = ImGui::CalcTextSize(pctTxt).x;
+        float rightEdge = (col == 0) ? (14.0f + colW) : (ImGui::GetWindowWidth() - 14.0f);
+        ImGui::SameLine(rightEdge - pctW);
+        ImGui::TextColored(colorCaptura(lista[i].pct), "%s", pctTxt);
+        ImGui::EndGroup();
+    }
 }
 
 static void dibujarBarraModerna(float width, float height, float ratio, ImVec4 fillCol) {
@@ -268,9 +414,13 @@ static void dibujarTarjetaHUD() {
 
                 ImGui::Spacing();
 
-                // 5. Comparativa contra tus Cajas + Equipo (salvaje) o equipo rival (entrenador)
+                // 5. Probabilidad de captura en vivo (solo salvajes) + Comparativa Cajas/Equipo
                 const auto& comp = vivo.comp;
                 bool esEntrenador = vivo.esEntrenador;
+                if (!esEntrenador) {
+                    dibujarSeccionCaptura(vivo, static_cast<int>(esp.catchRate));
+                    ImGui::Spacing();
+                }
                 bool recomendarCapturar = (!esEntrenador) && (vivo.shiny || juez.esPerfecto);
                 const char* consejoTxt = juez.titulo;
                 ImVec4 consejoBg = juez.esPerfecto

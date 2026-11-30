@@ -569,6 +569,142 @@ static void compararContraColeccion(btl::BattleUnit* enemyUnit) {
     }
 }
 
+struct SCXorShift32 {
+    int counter = 0;
+    uint32_t state = 0;
+
+    static uint32_t advance(uint32_t s) {
+        s ^= s << 2;
+        s ^= s >> 15;
+        s ^= s << 13;
+        return s;
+    }
+
+    explicit SCXorShift32(uint32_t seed) {
+        uint32_t s = seed;
+        int pop = __builtin_popcount(seed);
+        for (int i = 0; i < pop; ++i) {
+            s = advance(s);
+        }
+        state = s;
+        counter = 0;
+    }
+
+    uint8_t next() {
+        uint8_t res = static_cast<uint8_t>(state >> (counter << 3));
+        if (counter == 3) {
+            state = advance(state);
+            counter = 0;
+        } else {
+            ++counter;
+        }
+        return res;
+    }
+};
+
+static uintptr_t buscarBloqueSaveSV(uint32_t targetKey) {
+    // RaidCrawler Offsets v3.0.1/v4.0.0: BlockKeyPointer = [0x47350D8, 0xD8, 0x0, 0x0, 0x30, 0x0]
+    auto* mainMod = hk::ro::getMainModule();
+    if (!mainMod) return 0;
+
+    uintptr_t p = mainMod->range().start() + 0x47350D8ull;
+    static constexpr uintptr_t CHAIN[] = { 0xD8, 0x0, 0x0, 0x30 };
+
+    if (!isReadable(p, 8)) return 0;
+    p = *reinterpret_cast<uintptr_t*>(p);
+
+    for (uintptr_t off : CHAIN) {
+        if (!isReadable(p + off, 8)) return 0;
+        p = *reinterpret_cast<uintptr_t*>(p + off);
+    }
+
+    if (!isReadable(p + 8, 16)) return 0;
+    uintptr_t start = *reinterpret_cast<uintptr_t*>(p + 8);
+    uintptr_t end   = *reinterpret_cast<uintptr_t*>(p + 16);
+
+    if (!isReadable(start, 48) || end <= start || ((end - start) % 48) != 0) return 0;
+    if ((end - start) > 48ull * 250000ull) return 0;
+
+    while (start < end) {
+        uintptr_t blockCt = (end - start) / 48ull;
+        uintptr_t mid = start + ((blockCt >> 1) * 48ull);
+        if (!isReadable(mid, 16)) return 0;
+        uint32_t found = readU32(reinterpret_cast<const uint8_t*>(mid));
+        if (found == targetKey) {
+            return *reinterpret_cast<uintptr_t*>(mid + 8);
+        }
+        if (found > targetKey) {
+            end = mid;
+        } else {
+            start = mid + 48ull;
+        }
+    }
+    return 0;
+}
+
+static void leerBolsaPokeballsSV(BolsaPokeballs& out) {
+    out = BolsaPokeballs{};
+    static constexpr uint32_t KEY_KITEM = 0x21C9BD44u;
+    uintptr_t dataPtr = buscarBloqueSaveSV(KEY_KITEM);
+    if (!isReadable(dataPtr, 5 + 16 * 16)) return;
+
+    struct DefBall { uint16_t id; const char* nombre; };
+    static constexpr DefBall CATALOGO_BALLS[] = {
+        { 4,  "Poke Ball"   },
+        { 3,  "Super Ball"  },
+        { 2,  "Ultra Ball"  },
+        { 15, "Veloz Ball"  },
+        { 8,  "Nido Ball"   },
+        { 6,  "Malla Ball"  },
+        { 9,  "Acopio Ball" },
+        { 13, "Ocaso Ball"  },
+        { 7,  "Buceo Ball"  },
+        { 10, "Turno Ball"  },
+        { 12, "Honor Ball"  },
+        { 11, "Lujo Ball"   },
+        { 14, "Sana Ball"   },
+        { 1,  "Master Ball" },
+    };
+
+    const auto* raw = reinterpret_cast<const uint8_t*>(dataPtr);
+    uint8_t decBuf[5 + 16 * 16];
+    SCXorShift32 rng(KEY_KITEM);
+    for (size_t i = 0; i < sizeof(decBuf); ++i) {
+        decBuf[i] = raw[i] ^ rng.next();
+    }
+
+    const uint8_t* itemsBase = nullptr;
+    uint8_t typeCode = decBuf[0];
+    uint32_t blkSize = readU32(decBuf + 1);
+    if ((typeCode == 5 || typeCode == 8) && blkSize >= 256 && blkSize <= 200000) {
+        itemsBase = decBuf + 5;
+    } else {
+        // Fallback: comprobar si el bloque ya esta sin cifrar en RAM
+        int validRaw = 0;
+        for (const auto& b : CATALOGO_BALLS) {
+            uint32_t pouch = readU32(raw + b.id * 16);
+            uint32_t cnt   = readU32(raw + b.id * 16 + 4);
+            if (pouch == 1 && cnt > 0 && cnt <= 999) ++validRaw;
+        }
+        if (validRaw > 0) {
+            itemsBase = raw;
+        }
+    }
+
+    if (!itemsBase) return;
+    out.leida = true;
+    for (const auto& b : CATALOGO_BALLS) {
+        uint32_t pouch = readU32(itemsBase + b.id * 16);
+        uint32_t cnt   = readU32(itemsBase + b.id * 16 + 4);
+        if (pouch == 1 && cnt > 0 && cnt <= 999 && out.count < 16) {
+            out.balls[out.count].itemId   = b.id;
+            out.balls[out.count].nombre   = b.nombre;
+            out.balls[out.count].cantidad = static_cast<int>(cnt);
+            out.count++;
+        }
+    }
+}
+
 static void activarSlotEnemigo(int slot) {
     if (slot < 0 || slot >= 6 || !g_enemyTeam[slot].valido) return;
     g_activeSlot = slot;
@@ -776,13 +912,11 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
 
     g_vivo.hpActual = hpCur >= 0 ? hpCur : 0;
 
-    // Diferenciar Salvaje vs Entrenador:
-    // - Salvaje: 1 solo enemigo, sin OT y TID/SID == 0
-    // - Entrenador: >1 enemigo distinto, o tiene OT / TID/SID de entrenador
-    bool esEntrenador = (slot > 0) || (g_lastDecodedTidSid != 0) || g_lastDecodedHasOt;
-    g_vivo.esEntrenador = esEntrenador;
+    // Salvaje = 1 unico enemigo real (tras deduplicar BtlServer/BtlClient por EC); Entrenador = >1 enemigos distintos
+    g_vivo.esEntrenador = (slot > 0);
 
     compararContraColeccion(unit);
+    leerBolsaPokeballsSV(g_vivo.bolsa);
 
     g_vistoEnemigoEnCombate = true;
     g_enemyTeam[slot].unit    = unit;
@@ -826,6 +960,12 @@ void refrescarVidaEnVivo() {
     if (f.hpMax > 0 && f.hpMax <= 9999 && f.hp >= 0 && f.hp <= f.hpMax) {
         g_vivo.hpMax = f.hpMax;
         g_vivo.hpActual = f.hp;
+
+        static int s_bagTick = 0;
+        if (!g_vivo.esEntrenador && (++s_bagTick >= 120)) {
+            s_bagTick = 0;
+            leerBolsaPokeballsSV(g_vivo.bolsa);
+        }
 
         if (f.hp == 0) {
             // Comprobar si el rival tiene otro Pokemon vivo en su equipo y cambiar automaticamente!

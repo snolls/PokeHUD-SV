@@ -7,1036 +7,1037 @@ struct EspecieInfo {
     const char* nombre;
     int8_t tipo1;
     int8_t tipo2;
+    uint8_t catchRate;
 };
 
 inline constexpr int MAX_MONSNO = 1025;
 inline constexpr EspecieInfo POKEDEX_ES[MAX_MONSNO + 1] = {
-    {"Desconocido", -1, -1},
-    {"Bulbasaur", 11, 3}, // #1
-    {"Ivysaur", 11, 3}, // #2
-    {"Venusaur", 11, 3}, // #3
-    {"Charmander", 9, -1}, // #4
-    {"Charmeleon", 9, -1}, // #5
-    {"Charizard", 9, 2}, // #6
-    {"Squirtle", 10, -1}, // #7
-    {"Wartortle", 10, -1}, // #8
-    {"Blastoise", 10, -1}, // #9
-    {"Caterpie", 6, -1}, // #10
-    {"Metapod", 6, -1}, // #11
-    {"Butterfree", 6, 2}, // #12
-    {"Weedle", 6, 3}, // #13
-    {"Kakuna", 6, 3}, // #14
-    {"Beedrill", 6, 3}, // #15
-    {"Pidgey", 0, 2}, // #16
-    {"Pidgeotto", 0, 2}, // #17
-    {"Pidgeot", 0, 2}, // #18
-    {"Rattata", 0, -1}, // #19
-    {"Raticate", 0, -1}, // #20
-    {"Spearow", 0, 2}, // #21
-    {"Fearow", 0, 2}, // #22
-    {"Ekans", 3, -1}, // #23
-    {"Arbok", 3, -1}, // #24
-    {"Pikachu", 12, -1}, // #25
-    {"Raichu", 12, -1}, // #26
-    {"Sandshrew", 4, -1}, // #27
-    {"Sandslash", 4, -1}, // #28
-    {"Nidoran(F)", 3, -1}, // #29
-    {"Nidorina", 3, -1}, // #30
-    {"Nidoqueen", 3, 4}, // #31
-    {"Nidoran(M)", 3, -1}, // #32
-    {"Nidorino", 3, -1}, // #33
-    {"Nidoking", 3, 4}, // #34
-    {"Clefairy", 17, -1}, // #35
-    {"Clefable", 17, -1}, // #36
-    {"Vulpix", 9, -1}, // #37
-    {"Ninetales", 9, -1}, // #38
-    {"Jigglypuff", 0, 17}, // #39
-    {"Wigglytuff", 0, 17}, // #40
-    {"Zubat", 3, 2}, // #41
-    {"Golbat", 3, 2}, // #42
-    {"Oddish", 11, 3}, // #43
-    {"Gloom", 11, 3}, // #44
-    {"Vileplume", 11, 3}, // #45
-    {"Paras", 6, 11}, // #46
-    {"Parasect", 6, 11}, // #47
-    {"Venonat", 6, 3}, // #48
-    {"Venomoth", 6, 3}, // #49
-    {"Diglett", 4, -1}, // #50
-    {"Dugtrio", 4, -1}, // #51
-    {"Meowth", 0, -1}, // #52
-    {"Persian", 0, -1}, // #53
-    {"Psyduck", 10, -1}, // #54
-    {"Golduck", 10, -1}, // #55
-    {"Mankey", 1, -1}, // #56
-    {"Primeape", 1, -1}, // #57
-    {"Growlithe", 9, -1}, // #58
-    {"Arcanine", 9, -1}, // #59
-    {"Poliwag", 10, -1}, // #60
-    {"Poliwhirl", 10, -1}, // #61
-    {"Poliwrath", 10, 1}, // #62
-    {"Abra", 13, -1}, // #63
-    {"Kadabra", 13, -1}, // #64
-    {"Alakazam", 13, -1}, // #65
-    {"Machop", 1, -1}, // #66
-    {"Machoke", 1, -1}, // #67
-    {"Machamp", 1, -1}, // #68
-    {"Bellsprout", 11, 3}, // #69
-    {"Weepinbell", 11, 3}, // #70
-    {"Victreebel", 11, 3}, // #71
-    {"Tentacool", 10, 3}, // #72
-    {"Tentacruel", 10, 3}, // #73
-    {"Geodude", 5, 4}, // #74
-    {"Graveler", 5, 4}, // #75
-    {"Golem", 5, 4}, // #76
-    {"Ponyta", 9, -1}, // #77
-    {"Rapidash", 9, -1}, // #78
-    {"Slowpoke", 10, 13}, // #79
-    {"Slowbro", 10, 13}, // #80
-    {"Magnemite", 12, 8}, // #81
-    {"Magneton", 12, 8}, // #82
-    {"Farfetch'd", 0, 2}, // #83
-    {"Doduo", 0, 2}, // #84
-    {"Dodrio", 0, 2}, // #85
-    {"Seel", 10, -1}, // #86
-    {"Dewgong", 10, 14}, // #87
-    {"Grimer", 3, -1}, // #88
-    {"Muk", 3, -1}, // #89
-    {"Shellder", 10, -1}, // #90
-    {"Cloyster", 10, 14}, // #91
-    {"Gastly", 7, 3}, // #92
-    {"Haunter", 7, 3}, // #93
-    {"Gengar", 7, 3}, // #94
-    {"Onix", 5, 4}, // #95
-    {"Drowzee", 13, -1}, // #96
-    {"Hypno", 13, -1}, // #97
-    {"Krabby", 10, -1}, // #98
-    {"Kingler", 10, -1}, // #99
-    {"Voltorb", 12, -1}, // #100
-    {"Electrode", 12, -1}, // #101
-    {"Exeggcute", 11, 13}, // #102
-    {"Exeggutor", 11, 13}, // #103
-    {"Cubone", 4, -1}, // #104
-    {"Marowak", 4, -1}, // #105
-    {"Hitmonlee", 1, -1}, // #106
-    {"Hitmonchan", 1, -1}, // #107
-    {"Lickitung", 0, -1}, // #108
-    {"Koffing", 3, -1}, // #109
-    {"Weezing", 3, -1}, // #110
-    {"Rhyhorn", 4, 5}, // #111
-    {"Rhydon", 4, 5}, // #112
-    {"Chansey", 0, -1}, // #113
-    {"Tangela", 11, -1}, // #114
-    {"Kangaskhan", 0, -1}, // #115
-    {"Horsea", 10, -1}, // #116
-    {"Seadra", 10, -1}, // #117
-    {"Goldeen", 10, -1}, // #118
-    {"Seaking", 10, -1}, // #119
-    {"Staryu", 10, -1}, // #120
-    {"Starmie", 10, 13}, // #121
-    {"Mr. Mime", 13, 17}, // #122
-    {"Scyther", 6, 2}, // #123
-    {"Jynx", 14, 13}, // #124
-    {"Electabuzz", 12, -1}, // #125
-    {"Magmar", 9, -1}, // #126
-    {"Pinsir", 6, -1}, // #127
-    {"Tauros", 0, -1}, // #128
-    {"Magikarp", 10, -1}, // #129
-    {"Gyarados", 10, 2}, // #130
-    {"Lapras", 10, 14}, // #131
-    {"Ditto", 0, -1}, // #132
-    {"Eevee", 0, -1}, // #133
-    {"Vaporeon", 10, -1}, // #134
-    {"Jolteon", 12, -1}, // #135
-    {"Flareon", 9, -1}, // #136
-    {"Porygon", 0, -1}, // #137
-    {"Omanyte", 5, 10}, // #138
-    {"Omastar", 5, 10}, // #139
-    {"Kabuto", 5, 10}, // #140
-    {"Kabutops", 5, 10}, // #141
-    {"Aerodactyl", 5, 2}, // #142
-    {"Snorlax", 0, -1}, // #143
-    {"Articuno", 14, 2}, // #144
-    {"Zapdos", 12, 2}, // #145
-    {"Moltres", 9, 2}, // #146
-    {"Dratini", 15, -1}, // #147
-    {"Dragonair", 15, -1}, // #148
-    {"Dragonite", 15, 2}, // #149
-    {"Mewtwo", 13, -1}, // #150
-    {"Mew", 13, -1}, // #151
-    {"Chikorita", 11, -1}, // #152
-    {"Bayleef", 11, -1}, // #153
-    {"Meganium", 11, -1}, // #154
-    {"Cyndaquil", 9, -1}, // #155
-    {"Quilava", 9, -1}, // #156
-    {"Typhlosion", 9, -1}, // #157
-    {"Totodile", 10, -1}, // #158
-    {"Croconaw", 10, -1}, // #159
-    {"Feraligatr", 10, -1}, // #160
-    {"Sentret", 0, -1}, // #161
-    {"Furret", 0, -1}, // #162
-    {"Hoothoot", 0, 2}, // #163
-    {"Noctowl", 0, 2}, // #164
-    {"Ledyba", 6, 2}, // #165
-    {"Ledian", 6, 2}, // #166
-    {"Spinarak", 6, 3}, // #167
-    {"Ariados", 6, 3}, // #168
-    {"Crobat", 3, 2}, // #169
-    {"Chinchou", 10, 12}, // #170
-    {"Lanturn", 10, 12}, // #171
-    {"Pichu", 12, -1}, // #172
-    {"Cleffa", 17, -1}, // #173
-    {"Igglybuff", 0, 17}, // #174
-    {"Togepi", 17, -1}, // #175
-    {"Togetic", 17, 2}, // #176
-    {"Natu", 13, 2}, // #177
-    {"Xatu", 13, 2}, // #178
-    {"Mareep", 12, -1}, // #179
-    {"Flaaffy", 12, -1}, // #180
-    {"Ampharos", 12, -1}, // #181
-    {"Bellossom", 11, -1}, // #182
-    {"Marill", 10, 17}, // #183
-    {"Azumarill", 10, 17}, // #184
-    {"Sudowoodo", 5, -1}, // #185
-    {"Politoed", 10, -1}, // #186
-    {"Hoppip", 11, 2}, // #187
-    {"Skiploom", 11, 2}, // #188
-    {"Jumpluff", 11, 2}, // #189
-    {"Aipom", 0, -1}, // #190
-    {"Sunkern", 11, -1}, // #191
-    {"Sunflora", 11, -1}, // #192
-    {"Yanma", 6, 2}, // #193
-    {"Wooper", 10, 4}, // #194
-    {"Quagsire", 10, 4}, // #195
-    {"Espeon", 13, -1}, // #196
-    {"Umbreon", 16, -1}, // #197
-    {"Murkrow", 16, 2}, // #198
-    {"Slowking", 10, 13}, // #199
-    {"Misdreavus", 7, -1}, // #200
-    {"Unown", 13, -1}, // #201
-    {"Wobbuffet", 13, -1}, // #202
-    {"Girafarig", 0, 13}, // #203
-    {"Pineco", 6, -1}, // #204
-    {"Forretress", 6, 8}, // #205
-    {"Dunsparce", 0, -1}, // #206
-    {"Gligar", 4, 2}, // #207
-    {"Steelix", 8, 4}, // #208
-    {"Snubbull", 17, -1}, // #209
-    {"Granbull", 17, -1}, // #210
-    {"Qwilfish", 10, 3}, // #211
-    {"Scizor", 6, 8}, // #212
-    {"Shuckle", 6, 5}, // #213
-    {"Heracross", 6, 1}, // #214
-    {"Sneasel", 16, 14}, // #215
-    {"Teddiursa", 0, -1}, // #216
-    {"Ursaring", 0, -1}, // #217
-    {"Slugma", 9, -1}, // #218
-    {"Magcargo", 9, 5}, // #219
-    {"Swinub", 14, 4}, // #220
-    {"Piloswine", 14, 4}, // #221
-    {"Corsola", 10, 5}, // #222
-    {"Remoraid", 10, -1}, // #223
-    {"Octillery", 10, -1}, // #224
-    {"Delibird", 14, 2}, // #225
-    {"Mantine", 10, 2}, // #226
-    {"Skarmory", 8, 2}, // #227
-    {"Houndour", 16, 9}, // #228
-    {"Houndoom", 16, 9}, // #229
-    {"Kingdra", 10, 15}, // #230
-    {"Phanpy", 4, -1}, // #231
-    {"Donphan", 4, -1}, // #232
-    {"Porygon2", 0, -1}, // #233
-    {"Stantler", 0, -1}, // #234
-    {"Smeargle", 0, -1}, // #235
-    {"Tyrogue", 1, -1}, // #236
-    {"Hitmontop", 1, -1}, // #237
-    {"Smoochum", 14, 13}, // #238
-    {"Elekid", 12, -1}, // #239
-    {"Magby", 9, -1}, // #240
-    {"Miltank", 0, -1}, // #241
-    {"Blissey", 0, -1}, // #242
-    {"Raikou", 12, -1}, // #243
-    {"Entei", 9, -1}, // #244
-    {"Suicune", 10, -1}, // #245
-    {"Larvitar", 5, 4}, // #246
-    {"Pupitar", 5, 4}, // #247
-    {"Tyranitar", 5, 16}, // #248
-    {"Lugia", 13, 2}, // #249
-    {"Ho-Oh", 9, 2}, // #250
-    {"Celebi", 13, 11}, // #251
-    {"Treecko", 11, -1}, // #252
-    {"Grovyle", 11, -1}, // #253
-    {"Sceptile", 11, -1}, // #254
-    {"Torchic", 9, -1}, // #255
-    {"Combusken", 9, 1}, // #256
-    {"Blaziken", 9, 1}, // #257
-    {"Mudkip", 10, -1}, // #258
-    {"Marshtomp", 10, 4}, // #259
-    {"Swampert", 10, 4}, // #260
-    {"Poochyena", 16, -1}, // #261
-    {"Mightyena", 16, -1}, // #262
-    {"Zigzagoon", 0, -1}, // #263
-    {"Linoone", 0, -1}, // #264
-    {"Wurmple", 6, -1}, // #265
-    {"Silcoon", 6, -1}, // #266
-    {"Beautifly", 6, 2}, // #267
-    {"Cascoon", 6, -1}, // #268
-    {"Dustox", 6, 3}, // #269
-    {"Lotad", 10, 11}, // #270
-    {"Lombre", 10, 11}, // #271
-    {"Ludicolo", 10, 11}, // #272
-    {"Seedot", 11, -1}, // #273
-    {"Nuzleaf", 11, 16}, // #274
-    {"Shiftry", 11, 16}, // #275
-    {"Taillow", 0, 2}, // #276
-    {"Swellow", 0, 2}, // #277
-    {"Wingull", 10, 2}, // #278
-    {"Pelipper", 10, 2}, // #279
-    {"Ralts", 13, 17}, // #280
-    {"Kirlia", 13, 17}, // #281
-    {"Gardevoir", 13, 17}, // #282
-    {"Surskit", 6, 10}, // #283
-    {"Masquerain", 6, 2}, // #284
-    {"Shroomish", 11, -1}, // #285
-    {"Breloom", 11, 1}, // #286
-    {"Slakoth", 0, -1}, // #287
-    {"Vigoroth", 0, -1}, // #288
-    {"Slaking", 0, -1}, // #289
-    {"Nincada", 6, 4}, // #290
-    {"Ninjask", 6, 2}, // #291
-    {"Shedinja", 6, 7}, // #292
-    {"Whismur", 0, -1}, // #293
-    {"Loudred", 0, -1}, // #294
-    {"Exploud", 0, -1}, // #295
-    {"Makuhita", 1, -1}, // #296
-    {"Hariyama", 1, -1}, // #297
-    {"Azurill", 0, 17}, // #298
-    {"Nosepass", 5, -1}, // #299
-    {"Skitty", 0, -1}, // #300
-    {"Delcatty", 0, -1}, // #301
-    {"Sableye", 16, 7}, // #302
-    {"Mawile", 8, 17}, // #303
-    {"Aron", 8, 5}, // #304
-    {"Lairon", 8, 5}, // #305
-    {"Aggron", 8, 5}, // #306
-    {"Meditite", 1, 13}, // #307
-    {"Medicham", 1, 13}, // #308
-    {"Electrike", 12, -1}, // #309
-    {"Manectric", 12, -1}, // #310
-    {"Plusle", 12, -1}, // #311
-    {"Minun", 12, -1}, // #312
-    {"Volbeat", 6, -1}, // #313
-    {"Illumise", 6, -1}, // #314
-    {"Roselia", 11, 3}, // #315
-    {"Gulpin", 3, -1}, // #316
-    {"Swalot", 3, -1}, // #317
-    {"Carvanha", 10, 16}, // #318
-    {"Sharpedo", 10, 16}, // #319
-    {"Wailmer", 10, -1}, // #320
-    {"Wailord", 10, -1}, // #321
-    {"Numel", 9, 4}, // #322
-    {"Camerupt", 9, 4}, // #323
-    {"Torkoal", 9, -1}, // #324
-    {"Spoink", 13, -1}, // #325
-    {"Grumpig", 13, -1}, // #326
-    {"Spinda", 0, -1}, // #327
-    {"Trapinch", 4, -1}, // #328
-    {"Vibrava", 4, 15}, // #329
-    {"Flygon", 4, 15}, // #330
-    {"Cacnea", 11, -1}, // #331
-    {"Cacturne", 11, 16}, // #332
-    {"Swablu", 0, 2}, // #333
-    {"Altaria", 15, 2}, // #334
-    {"Zangoose", 0, -1}, // #335
-    {"Seviper", 3, -1}, // #336
-    {"Lunatone", 5, 13}, // #337
-    {"Solrock", 5, 13}, // #338
-    {"Barboach", 10, 4}, // #339
-    {"Whiscash", 10, 4}, // #340
-    {"Corphish", 10, -1}, // #341
-    {"Crawdaunt", 10, 16}, // #342
-    {"Baltoy", 4, 13}, // #343
-    {"Claydol", 4, 13}, // #344
-    {"Lileep", 5, 11}, // #345
-    {"Cradily", 5, 11}, // #346
-    {"Anorith", 5, 6}, // #347
-    {"Armaldo", 5, 6}, // #348
-    {"Feebas", 10, -1}, // #349
-    {"Milotic", 10, -1}, // #350
-    {"Castform", 0, -1}, // #351
-    {"Kecleon", 0, -1}, // #352
-    {"Shuppet", 7, -1}, // #353
-    {"Banette", 7, -1}, // #354
-    {"Duskull", 7, -1}, // #355
-    {"Dusclops", 7, -1}, // #356
-    {"Tropius", 11, 2}, // #357
-    {"Chimecho", 13, -1}, // #358
-    {"Absol", 16, -1}, // #359
-    {"Wynaut", 13, -1}, // #360
-    {"Snorunt", 14, -1}, // #361
-    {"Glalie", 14, -1}, // #362
-    {"Spheal", 14, 10}, // #363
-    {"Sealeo", 14, 10}, // #364
-    {"Walrein", 14, 10}, // #365
-    {"Clamperl", 10, -1}, // #366
-    {"Huntail", 10, -1}, // #367
-    {"Gorebyss", 10, -1}, // #368
-    {"Relicanth", 10, 5}, // #369
-    {"Luvdisc", 10, -1}, // #370
-    {"Bagon", 15, -1}, // #371
-    {"Shelgon", 15, -1}, // #372
-    {"Salamence", 15, 2}, // #373
-    {"Beldum", 8, 13}, // #374
-    {"Metang", 8, 13}, // #375
-    {"Metagross", 8, 13}, // #376
-    {"Regirock", 5, -1}, // #377
-    {"Regice", 14, -1}, // #378
-    {"Registeel", 8, -1}, // #379
-    {"Latias", 15, 13}, // #380
-    {"Latios", 15, 13}, // #381
-    {"Kyogre", 10, -1}, // #382
-    {"Groudon", 4, -1}, // #383
-    {"Rayquaza", 15, 2}, // #384
-    {"Jirachi", 8, 13}, // #385
-    {"Deoxys", 13, -1}, // #386
-    {"Turtwig", 11, -1}, // #387
-    {"Grotle", 11, -1}, // #388
-    {"Torterra", 11, 4}, // #389
-    {"Chimchar", 9, -1}, // #390
-    {"Monferno", 9, 1}, // #391
-    {"Infernape", 9, 1}, // #392
-    {"Piplup", 10, -1}, // #393
-    {"Prinplup", 10, -1}, // #394
-    {"Empoleon", 10, 8}, // #395
-    {"Starly", 0, 2}, // #396
-    {"Staravia", 0, 2}, // #397
-    {"Staraptor", 0, 2}, // #398
-    {"Bidoof", 0, -1}, // #399
-    {"Bibarel", 0, 10}, // #400
-    {"Kricketot", 6, -1}, // #401
-    {"Kricketune", 6, -1}, // #402
-    {"Shinx", 12, -1}, // #403
-    {"Luxio", 12, -1}, // #404
-    {"Luxray", 12, -1}, // #405
-    {"Budew", 11, 3}, // #406
-    {"Roserade", 11, 3}, // #407
-    {"Cranidos", 5, -1}, // #408
-    {"Rampardos", 5, -1}, // #409
-    {"Shieldon", 5, 8}, // #410
-    {"Bastiodon", 5, 8}, // #411
-    {"Burmy", 6, -1}, // #412
-    {"Wormadam", 6, 11}, // #413
-    {"Mothim", 6, 2}, // #414
-    {"Combee", 6, 2}, // #415
-    {"Vespiquen", 6, 2}, // #416
-    {"Pachirisu", 12, -1}, // #417
-    {"Buizel", 10, -1}, // #418
-    {"Floatzel", 10, -1}, // #419
-    {"Cherubi", 11, -1}, // #420
-    {"Cherrim", 11, -1}, // #421
-    {"Shellos", 10, -1}, // #422
-    {"Gastrodon", 10, 4}, // #423
-    {"Ambipom", 0, -1}, // #424
-    {"Drifloon", 7, 2}, // #425
-    {"Drifblim", 7, 2}, // #426
-    {"Buneary", 0, -1}, // #427
-    {"Lopunny", 0, -1}, // #428
-    {"Mismagius", 7, -1}, // #429
-    {"Honchkrow", 16, 2}, // #430
-    {"Glameow", 0, -1}, // #431
-    {"Purugly", 0, -1}, // #432
-    {"Chingling", 13, -1}, // #433
-    {"Stunky", 3, 16}, // #434
-    {"Skuntank", 3, 16}, // #435
-    {"Bronzor", 8, 13}, // #436
-    {"Bronzong", 8, 13}, // #437
-    {"Bonsly", 5, -1}, // #438
-    {"Mime Jr.", 13, 17}, // #439
-    {"Happiny", 0, -1}, // #440
-    {"Chatot", 0, 2}, // #441
-    {"Spiritomb", 7, 16}, // #442
-    {"Gible", 15, 4}, // #443
-    {"Gabite", 15, 4}, // #444
-    {"Garchomp", 15, 4}, // #445
-    {"Munchlax", 0, -1}, // #446
-    {"Riolu", 1, -1}, // #447
-    {"Lucario", 1, 8}, // #448
-    {"Hippopotas", 4, -1}, // #449
-    {"Hippowdon", 4, -1}, // #450
-    {"Skorupi", 3, 6}, // #451
-    {"Drapion", 3, 16}, // #452
-    {"Croagunk", 3, 1}, // #453
-    {"Toxicroak", 3, 1}, // #454
-    {"Carnivine", 11, -1}, // #455
-    {"Finneon", 10, -1}, // #456
-    {"Lumineon", 10, -1}, // #457
-    {"Mantyke", 10, 2}, // #458
-    {"Snover", 11, 14}, // #459
-    {"Abomasnow", 11, 14}, // #460
-    {"Weavile", 16, 14}, // #461
-    {"Magnezone", 12, 8}, // #462
-    {"Lickilicky", 0, -1}, // #463
-    {"Rhyperior", 4, 5}, // #464
-    {"Tangrowth", 11, -1}, // #465
-    {"Electivire", 12, -1}, // #466
-    {"Magmortar", 9, -1}, // #467
-    {"Togekiss", 17, 2}, // #468
-    {"Yanmega", 6, 2}, // #469
-    {"Leafeon", 11, -1}, // #470
-    {"Glaceon", 14, -1}, // #471
-    {"Gliscor", 4, 2}, // #472
-    {"Mamoswine", 14, 4}, // #473
-    {"Porygon-Z", 0, -1}, // #474
-    {"Gallade", 13, 1}, // #475
-    {"Probopass", 5, 8}, // #476
-    {"Dusknoir", 7, -1}, // #477
-    {"Froslass", 14, 7}, // #478
-    {"Rotom", 12, 7}, // #479
-    {"Uxie", 13, -1}, // #480
-    {"Mesprit", 13, -1}, // #481
-    {"Azelf", 13, -1}, // #482
-    {"Dialga", 8, 15}, // #483
-    {"Palkia", 10, 15}, // #484
-    {"Heatran", 9, 8}, // #485
-    {"Regigigas", 0, -1}, // #486
-    {"Giratina", 7, 15}, // #487
-    {"Cresselia", 13, -1}, // #488
-    {"Phione", 10, -1}, // #489
-    {"Manaphy", 10, -1}, // #490
-    {"Darkrai", 16, -1}, // #491
-    {"Shaymin", 11, -1}, // #492
-    {"Arceus", 0, -1}, // #493
-    {"Victini", 13, 9}, // #494
-    {"Snivy", 11, -1}, // #495
-    {"Servine", 11, -1}, // #496
-    {"Serperior", 11, -1}, // #497
-    {"Tepig", 9, -1}, // #498
-    {"Pignite", 9, 1}, // #499
-    {"Emboar", 9, 1}, // #500
-    {"Oshawott", 10, -1}, // #501
-    {"Dewott", 10, -1}, // #502
-    {"Samurott", 10, -1}, // #503
-    {"Patrat", 0, -1}, // #504
-    {"Watchog", 0, -1}, // #505
-    {"Lillipup", 0, -1}, // #506
-    {"Herdier", 0, -1}, // #507
-    {"Stoutland", 0, -1}, // #508
-    {"Purrloin", 16, -1}, // #509
-    {"Liepard", 16, -1}, // #510
-    {"Pansage", 11, -1}, // #511
-    {"Simisage", 11, -1}, // #512
-    {"Pansear", 9, -1}, // #513
-    {"Simisear", 9, -1}, // #514
-    {"Panpour", 10, -1}, // #515
-    {"Simipour", 10, -1}, // #516
-    {"Munna", 13, -1}, // #517
-    {"Musharna", 13, -1}, // #518
-    {"Pidove", 0, 2}, // #519
-    {"Tranquill", 0, 2}, // #520
-    {"Unfezant", 0, 2}, // #521
-    {"Blitzle", 12, -1}, // #522
-    {"Zebstrika", 12, -1}, // #523
-    {"Roggenrola", 5, -1}, // #524
-    {"Boldore", 5, -1}, // #525
-    {"Gigalith", 5, -1}, // #526
-    {"Woobat", 13, 2}, // #527
-    {"Swoobat", 13, 2}, // #528
-    {"Drilbur", 4, -1}, // #529
-    {"Excadrill", 4, 8}, // #530
-    {"Audino", 0, -1}, // #531
-    {"Timburr", 1, -1}, // #532
-    {"Gurdurr", 1, -1}, // #533
-    {"Conkeldurr", 1, -1}, // #534
-    {"Tympole", 10, -1}, // #535
-    {"Palpitoad", 10, 4}, // #536
-    {"Seismitoad", 10, 4}, // #537
-    {"Throh", 1, -1}, // #538
-    {"Sawk", 1, -1}, // #539
-    {"Sewaddle", 6, 11}, // #540
-    {"Swadloon", 6, 11}, // #541
-    {"Leavanny", 6, 11}, // #542
-    {"Venipede", 6, 3}, // #543
-    {"Whirlipede", 6, 3}, // #544
-    {"Scolipede", 6, 3}, // #545
-    {"Cottonee", 11, 17}, // #546
-    {"Whimsicott", 11, 17}, // #547
-    {"Petilil", 11, -1}, // #548
-    {"Lilligant", 11, -1}, // #549
-    {"Basculin", 10, -1}, // #550
-    {"Sandile", 4, 16}, // #551
-    {"Krokorok", 4, 16}, // #552
-    {"Krookodile", 4, 16}, // #553
-    {"Darumaka", 9, -1}, // #554
-    {"Darmanitan", 9, -1}, // #555
-    {"Maractus", 11, -1}, // #556
-    {"Dwebble", 6, 5}, // #557
-    {"Crustle", 6, 5}, // #558
-    {"Scraggy", 16, 1}, // #559
-    {"Scrafty", 16, 1}, // #560
-    {"Sigilyph", 13, 2}, // #561
-    {"Yamask", 7, -1}, // #562
-    {"Cofagrigus", 7, -1}, // #563
-    {"Tirtouga", 10, 5}, // #564
-    {"Carracosta", 10, 5}, // #565
-    {"Archen", 5, 2}, // #566
-    {"Archeops", 5, 2}, // #567
-    {"Trubbish", 3, -1}, // #568
-    {"Garbodor", 3, -1}, // #569
-    {"Zorua", 16, -1}, // #570
-    {"Zoroark", 16, -1}, // #571
-    {"Minccino", 0, -1}, // #572
-    {"Cinccino", 0, -1}, // #573
-    {"Gothita", 13, -1}, // #574
-    {"Gothorita", 13, -1}, // #575
-    {"Gothitelle", 13, -1}, // #576
-    {"Solosis", 13, -1}, // #577
-    {"Duosion", 13, -1}, // #578
-    {"Reuniclus", 13, -1}, // #579
-    {"Ducklett", 10, 2}, // #580
-    {"Swanna", 10, 2}, // #581
-    {"Vanillite", 14, -1}, // #582
-    {"Vanillish", 14, -1}, // #583
-    {"Vanilluxe", 14, -1}, // #584
-    {"Deerling", 0, 11}, // #585
-    {"Sawsbuck", 0, 11}, // #586
-    {"Emolga", 12, 2}, // #587
-    {"Karrablast", 6, -1}, // #588
-    {"Escavalier", 6, 8}, // #589
-    {"Foongus", 11, 3}, // #590
-    {"Amoonguss", 11, 3}, // #591
-    {"Frillish", 10, 7}, // #592
-    {"Jellicent", 10, 7}, // #593
-    {"Alomomola", 10, -1}, // #594
-    {"Joltik", 6, 12}, // #595
-    {"Galvantula", 6, 12}, // #596
-    {"Ferroseed", 11, 8}, // #597
-    {"Ferrothorn", 11, 8}, // #598
-    {"Klink", 8, -1}, // #599
-    {"Klang", 8, -1}, // #600
-    {"Klinklang", 8, -1}, // #601
-    {"Tynamo", 12, -1}, // #602
-    {"Eelektrik", 12, -1}, // #603
-    {"Eelektross", 12, -1}, // #604
-    {"Elgyem", 13, -1}, // #605
-    {"Beheeyem", 13, -1}, // #606
-    {"Litwick", 7, 9}, // #607
-    {"Lampent", 7, 9}, // #608
-    {"Chandelure", 7, 9}, // #609
-    {"Axew", 15, -1}, // #610
-    {"Fraxure", 15, -1}, // #611
-    {"Haxorus", 15, -1}, // #612
-    {"Cubchoo", 14, -1}, // #613
-    {"Beartic", 14, -1}, // #614
-    {"Cryogonal", 14, -1}, // #615
-    {"Shelmet", 6, -1}, // #616
-    {"Accelgor", 6, -1}, // #617
-    {"Stunfisk", 4, 12}, // #618
-    {"Mienfoo", 1, -1}, // #619
-    {"Mienshao", 1, -1}, // #620
-    {"Druddigon", 15, -1}, // #621
-    {"Golett", 4, 7}, // #622
-    {"Golurk", 4, 7}, // #623
-    {"Pawniard", 16, 8}, // #624
-    {"Bisharp", 16, 8}, // #625
-    {"Bouffalant", 0, -1}, // #626
-    {"Rufflet", 0, 2}, // #627
-    {"Braviary", 0, 2}, // #628
-    {"Vullaby", 16, 2}, // #629
-    {"Mandibuzz", 16, 2}, // #630
-    {"Heatmor", 9, -1}, // #631
-    {"Durant", 6, 8}, // #632
-    {"Deino", 16, 15}, // #633
-    {"Zweilous", 16, 15}, // #634
-    {"Hydreigon", 16, 15}, // #635
-    {"Larvesta", 6, 9}, // #636
-    {"Volcarona", 6, 9}, // #637
-    {"Cobalion", 8, 1}, // #638
-    {"Terrakion", 5, 1}, // #639
-    {"Virizion", 11, 1}, // #640
-    {"Tornadus", 2, -1}, // #641
-    {"Thundurus", 12, 2}, // #642
-    {"Reshiram", 15, 9}, // #643
-    {"Zekrom", 15, 12}, // #644
-    {"Landorus", 4, 2}, // #645
-    {"Kyurem", 15, 14}, // #646
-    {"Keldeo", 10, 1}, // #647
-    {"Meloetta", 0, 13}, // #648
-    {"Genesect", 6, 8}, // #649
-    {"Chespin", 11, -1}, // #650
-    {"Quilladin", 11, -1}, // #651
-    {"Chesnaught", 11, 1}, // #652
-    {"Fennekin", 9, -1}, // #653
-    {"Braixen", 9, -1}, // #654
-    {"Delphox", 9, 13}, // #655
-    {"Froakie", 10, -1}, // #656
-    {"Frogadier", 10, -1}, // #657
-    {"Greninja", 10, 16}, // #658
-    {"Bunnelby", 0, -1}, // #659
-    {"Diggersby", 0, 4}, // #660
-    {"Fletchling", 0, 2}, // #661
-    {"Fletchinder", 9, 2}, // #662
-    {"Talonflame", 9, 2}, // #663
-    {"Scatterbug", 6, -1}, // #664
-    {"Spewpa", 6, -1}, // #665
-    {"Vivillon", 6, 2}, // #666
-    {"Litleo", 9, 0}, // #667
-    {"Pyroar", 9, 0}, // #668
-    {"Flabebe", 17, -1}, // #669
-    {"Floette", 17, -1}, // #670
-    {"Florges", 17, -1}, // #671
-    {"Skiddo", 11, -1}, // #672
-    {"Gogoat", 11, -1}, // #673
-    {"Pancham", 1, -1}, // #674
-    {"Pangoro", 1, 16}, // #675
-    {"Furfrou", 0, -1}, // #676
-    {"Espurr", 13, -1}, // #677
-    {"Meowstic", 13, -1}, // #678
-    {"Honedge", 8, 7}, // #679
-    {"Doublade", 8, 7}, // #680
-    {"Aegislash", 8, 7}, // #681
-    {"Spritzee", 17, -1}, // #682
-    {"Aromatisse", 17, -1}, // #683
-    {"Swirlix", 17, -1}, // #684
-    {"Slurpuff", 17, -1}, // #685
-    {"Inkay", 16, 13}, // #686
-    {"Malamar", 16, 13}, // #687
-    {"Binacle", 5, 10}, // #688
-    {"Barbaracle", 5, 10}, // #689
-    {"Skrelp", 3, 10}, // #690
-    {"Dragalge", 3, 15}, // #691
-    {"Clauncher", 10, -1}, // #692
-    {"Clawitzer", 10, -1}, // #693
-    {"Helioptile", 12, 0}, // #694
-    {"Heliolisk", 12, 0}, // #695
-    {"Tyrunt", 5, 15}, // #696
-    {"Tyrantrum", 5, 15}, // #697
-    {"Amaura", 5, 14}, // #698
-    {"Aurorus", 5, 14}, // #699
-    {"Sylveon", 17, -1}, // #700
-    {"Hawlucha", 1, 2}, // #701
-    {"Dedenne", 12, 17}, // #702
-    {"Carbink", 5, 17}, // #703
-    {"Goomy", 15, -1}, // #704
-    {"Sliggoo", 15, -1}, // #705
-    {"Goodra", 15, -1}, // #706
-    {"Klefki", 8, 17}, // #707
-    {"Phantump", 7, 11}, // #708
-    {"Trevenant", 7, 11}, // #709
-    {"Pumpkaboo", 7, 11}, // #710
-    {"Gourgeist", 7, 11}, // #711
-    {"Bergmite", 14, -1}, // #712
-    {"Avalugg", 14, -1}, // #713
-    {"Noibat", 2, 15}, // #714
-    {"Noivern", 2, 15}, // #715
-    {"Xerneas", 17, -1}, // #716
-    {"Yveltal", 16, 2}, // #717
-    {"Zygarde", 15, 4}, // #718
-    {"Diancie", 5, 17}, // #719
-    {"Hoopa", 13, 7}, // #720
-    {"Volcanion", 9, 10}, // #721
-    {"Rowlet", 11, 2}, // #722
-    {"Dartrix", 11, 2}, // #723
-    {"Decidueye", 11, 7}, // #724
-    {"Litten", 9, -1}, // #725
-    {"Torracat", 9, -1}, // #726
-    {"Incineroar", 9, 16}, // #727
-    {"Popplio", 10, -1}, // #728
-    {"Brionne", 10, -1}, // #729
-    {"Primarina", 10, 17}, // #730
-    {"Pikipek", 0, 2}, // #731
-    {"Trumbeak", 0, 2}, // #732
-    {"Toucannon", 0, 2}, // #733
-    {"Yungoos", 0, -1}, // #734
-    {"Gumshoos", 0, -1}, // #735
-    {"Grubbin", 6, -1}, // #736
-    {"Charjabug", 6, 12}, // #737
-    {"Vikavolt", 6, 12}, // #738
-    {"Crabrawler", 1, -1}, // #739
-    {"Crabominable", 1, 14}, // #740
-    {"Oricorio", 9, 2}, // #741
-    {"Cutiefly", 6, 17}, // #742
-    {"Ribombee", 6, 17}, // #743
-    {"Rockruff", 5, -1}, // #744
-    {"Lycanroc", 5, -1}, // #745
-    {"Wishiwashi", 10, -1}, // #746
-    {"Mareanie", 3, 10}, // #747
-    {"Toxapex", 3, 10}, // #748
-    {"Mudbray", 4, -1}, // #749
-    {"Mudsdale", 4, -1}, // #750
-    {"Dewpider", 10, 6}, // #751
-    {"Araquanid", 10, 6}, // #752
-    {"Fomantis", 11, -1}, // #753
-    {"Lurantis", 11, -1}, // #754
-    {"Morelull", 11, 17}, // #755
-    {"Shiinotic", 11, 17}, // #756
-    {"Salandit", 3, 9}, // #757
-    {"Salazzle", 3, 9}, // #758
-    {"Stufful", 0, 1}, // #759
-    {"Bewear", 0, 1}, // #760
-    {"Bounsweet", 11, -1}, // #761
-    {"Steenee", 11, -1}, // #762
-    {"Tsareena", 11, -1}, // #763
-    {"Comfey", 17, -1}, // #764
-    {"Oranguru", 0, 13}, // #765
-    {"Passimian", 1, -1}, // #766
-    {"Wimpod", 6, 10}, // #767
-    {"Golisopod", 6, 10}, // #768
-    {"Sandygast", 7, 4}, // #769
-    {"Palossand", 7, 4}, // #770
-    {"Pyukumuku", 10, -1}, // #771
-    {"Codigo Cero", 0, -1}, // #772
-    {"Silvally", 0, -1}, // #773
-    {"Minior", 5, 2}, // #774
-    {"Komala", 0, -1}, // #775
-    {"Turtonator", 9, 15}, // #776
-    {"Togedemaru", 12, 8}, // #777
-    {"Mimikyu", 7, 17}, // #778
-    {"Bruxish", 10, 13}, // #779
-    {"Drampa", 0, 15}, // #780
-    {"Dhelmise", 7, 11}, // #781
-    {"Jangmo-o", 15, -1}, // #782
-    {"Hakamo-o", 15, 1}, // #783
-    {"Kommo-o", 15, 1}, // #784
-    {"Tapu Koko", 12, 17}, // #785
-    {"Tapu Lele", 13, 17}, // #786
-    {"Tapu Bulu", 11, 17}, // #787
-    {"Tapu Fini", 10, 17}, // #788
-    {"Cosmog", 13, -1}, // #789
-    {"Cosmoem", 13, -1}, // #790
-    {"Solgaleo", 13, 8}, // #791
-    {"Lunala", 13, 7}, // #792
-    {"Nihilego", 5, 3}, // #793
-    {"Buzzwole", 6, 1}, // #794
-    {"Pheromosa", 6, 1}, // #795
-    {"Xurkitree", 12, -1}, // #796
-    {"Celesteela", 8, 2}, // #797
-    {"Kartana", 11, 8}, // #798
-    {"Guzzlord", 16, 15}, // #799
-    {"Necrozma", 13, -1}, // #800
-    {"Magearna", 8, 17}, // #801
-    {"Marshadow", 1, 7}, // #802
-    {"Poipole", 3, -1}, // #803
-    {"Naganadel", 3, 15}, // #804
-    {"Stakataka", 5, 8}, // #805
-    {"Blacephalon", 9, 7}, // #806
-    {"Zeraora", 12, -1}, // #807
-    {"Meltan", 8, -1}, // #808
-    {"Melmetal", 8, -1}, // #809
-    {"Grookey", 11, -1}, // #810
-    {"Thwackey", 11, -1}, // #811
-    {"Rillaboom", 11, -1}, // #812
-    {"Scorbunny", 9, -1}, // #813
-    {"Raboot", 9, -1}, // #814
-    {"Cinderace", 9, -1}, // #815
-    {"Sobble", 10, -1}, // #816
-    {"Drizzile", 10, -1}, // #817
-    {"Inteleon", 10, -1}, // #818
-    {"Skwovet", 0, -1}, // #819
-    {"Greedent", 0, -1}, // #820
-    {"Rookidee", 2, -1}, // #821
-    {"Corvisquire", 2, -1}, // #822
-    {"Corviknight", 2, 8}, // #823
-    {"Blipbug", 6, -1}, // #824
-    {"Dottler", 6, 13}, // #825
-    {"Orbeetle", 6, 13}, // #826
-    {"Nickit", 16, -1}, // #827
-    {"Thievul", 16, -1}, // #828
-    {"Gossifleur", 11, -1}, // #829
-    {"Eldegoss", 11, -1}, // #830
-    {"Wooloo", 0, -1}, // #831
-    {"Dubwool", 0, -1}, // #832
-    {"Chewtle", 10, -1}, // #833
-    {"Drednaw", 10, 5}, // #834
-    {"Yamper", 12, -1}, // #835
-    {"Boltund", 12, -1}, // #836
-    {"Rolycoly", 5, -1}, // #837
-    {"Carkol", 5, 9}, // #838
-    {"Coalossal", 5, 9}, // #839
-    {"Applin", 11, 15}, // #840
-    {"Flapple", 11, 15}, // #841
-    {"Appletun", 11, 15}, // #842
-    {"Silicobra", 4, -1}, // #843
-    {"Sandaconda", 4, -1}, // #844
-    {"Cramorant", 2, 10}, // #845
-    {"Arrokuda", 10, -1}, // #846
-    {"Barraskewda", 10, -1}, // #847
-    {"Toxel", 12, 3}, // #848
-    {"Toxtricity", 12, 3}, // #849
-    {"Sizzlipede", 9, 6}, // #850
-    {"Centiskorch", 9, 6}, // #851
-    {"Clobbopus", 1, -1}, // #852
-    {"Grapploct", 1, -1}, // #853
-    {"Sinistea", 7, -1}, // #854
-    {"Polteageist", 7, -1}, // #855
-    {"Hatenna", 13, -1}, // #856
-    {"Hattrem", 13, -1}, // #857
-    {"Hatterene", 13, 17}, // #858
-    {"Impidimp", 16, 17}, // #859
-    {"Morgrem", 16, 17}, // #860
-    {"Grimmsnarl", 16, 17}, // #861
-    {"Obstagoon", 16, 0}, // #862
-    {"Perrserker", 8, -1}, // #863
-    {"Cursola", 7, -1}, // #864
-    {"Sirfetch'd", 1, -1}, // #865
-    {"Mr. Rime", 14, 13}, // #866
-    {"Runerigus", 4, 7}, // #867
-    {"Milcery", 17, -1}, // #868
-    {"Alcremie", 17, -1}, // #869
-    {"Falinks", 1, -1}, // #870
-    {"Pincurchin", 12, -1}, // #871
-    {"Snom", 14, 6}, // #872
-    {"Frosmoth", 14, 6}, // #873
-    {"Stonjourner", 5, -1}, // #874
-    {"Eiscue", 14, -1}, // #875
-    {"Indeedee", 13, 0}, // #876
-    {"Morpeko", 12, 16}, // #877
-    {"Cufant", 8, -1}, // #878
-    {"Copperajah", 8, -1}, // #879
-    {"Dracozolt", 12, 15}, // #880
-    {"Arctozolt", 12, 14}, // #881
-    {"Dracovish", 10, 15}, // #882
-    {"Arctovish", 10, 14}, // #883
-    {"Duraludon", 8, 15}, // #884
-    {"Dreepy", 15, 7}, // #885
-    {"Drakloak", 15, 7}, // #886
-    {"Dragapult", 15, 7}, // #887
-    {"Zacian", 17, -1}, // #888
-    {"Zamazenta", 1, -1}, // #889
-    {"Eternatus", 3, 15}, // #890
-    {"Kubfu", 1, -1}, // #891
-    {"Urshifu", 1, 16}, // #892
-    {"Zarude", 16, 11}, // #893
-    {"Regieleki", 12, -1}, // #894
-    {"Regidrago", 15, -1}, // #895
-    {"Glastrier", 14, -1}, // #896
-    {"Spectrier", 7, -1}, // #897
-    {"Calyrex", 13, 11}, // #898
-    {"Wyrdeer", 0, 13}, // #899
-    {"Kleavor", 6, 5}, // #900
-    {"Ursaluna", 4, 0}, // #901
-    {"Basculegion", 10, 7}, // #902
-    {"Sneasler", 1, 3}, // #903
-    {"Overqwil", 16, 3}, // #904
-    {"Enamorus", 17, 2}, // #905
-    {"Sprigatito", 11, -1}, // #906
-    {"Floragato", 11, -1}, // #907
-    {"Meowscarada", 11, 16}, // #908
-    {"Fuecoco", 9, -1}, // #909
-    {"Crocalor", 9, -1}, // #910
-    {"Skeledirge", 9, 7}, // #911
-    {"Quaxly", 10, -1}, // #912
-    {"Quaxwell", 10, -1}, // #913
-    {"Quaquaval", 10, 1}, // #914
-    {"Lechonk", 0, -1}, // #915
-    {"Oinkologne", 0, -1}, // #916
-    {"Tarountula", 6, -1}, // #917
-    {"Spidops", 6, -1}, // #918
-    {"Nymble", 6, -1}, // #919
-    {"Lokix", 6, 16}, // #920
-    {"Pawmi", 12, -1}, // #921
-    {"Pawmo", 12, 1}, // #922
-    {"Pawmot", 12, 1}, // #923
-    {"Tandemaus", 0, -1}, // #924
-    {"Maushold", 0, -1}, // #925
-    {"Fidough", 17, -1}, // #926
-    {"Dachsbun", 17, -1}, // #927
-    {"Smoliv", 11, 0}, // #928
-    {"Dolliv", 11, 0}, // #929
-    {"Arboliva", 11, 0}, // #930
-    {"Squawkabilly", 0, 2}, // #931
-    {"Nacli", 5, -1}, // #932
-    {"Naclstack", 5, -1}, // #933
-    {"Garganacl", 5, -1}, // #934
-    {"Charcadet", 9, -1}, // #935
-    {"Armarouge", 9, 13}, // #936
-    {"Ceruledge", 9, 7}, // #937
-    {"Tadbulb", 12, -1}, // #938
-    {"Bellibolt", 12, -1}, // #939
-    {"Wattrel", 12, 2}, // #940
-    {"Kilowattrel", 12, 2}, // #941
-    {"Maschiff", 16, -1}, // #942
-    {"Mabosstiff", 16, -1}, // #943
-    {"Shroodle", 3, 0}, // #944
-    {"Grafaiai", 3, 0}, // #945
-    {"Bramblin", 11, 7}, // #946
-    {"Brambleghast", 11, 7}, // #947
-    {"Toedscool", 4, 11}, // #948
-    {"Toedscruel", 4, 11}, // #949
-    {"Klawf", 5, -1}, // #950
-    {"Capsakid", 11, -1}, // #951
-    {"Scovillain", 11, 9}, // #952
-    {"Rellor", 6, -1}, // #953
-    {"Rabsca", 6, 13}, // #954
-    {"Flittle", 13, -1}, // #955
-    {"Espathra", 13, -1}, // #956
-    {"Tinkatink", 17, 8}, // #957
-    {"Tinkatuff", 17, 8}, // #958
-    {"Tinkaton", 17, 8}, // #959
-    {"Wiglett", 10, -1}, // #960
-    {"Wugtrio", 10, -1}, // #961
-    {"Bombirdier", 2, 16}, // #962
-    {"Finizen", 10, -1}, // #963
-    {"Palafin", 10, -1}, // #964
-    {"Varoom", 8, 3}, // #965
-    {"Revavroom", 8, 3}, // #966
-    {"Cyclizar", 15, 0}, // #967
-    {"Orthworm", 8, -1}, // #968
-    {"Glimmet", 5, 3}, // #969
-    {"Glimmora", 5, 3}, // #970
-    {"Greavard", 7, -1}, // #971
-    {"Houndstone", 7, -1}, // #972
-    {"Flamigo", 2, 1}, // #973
-    {"Cetoddle", 14, -1}, // #974
-    {"Cetitan", 14, -1}, // #975
-    {"Veluza", 10, 13}, // #976
-    {"Dondozo", 10, -1}, // #977
-    {"Tatsugiri", 15, 10}, // #978
-    {"Annihilape", 1, 7}, // #979
-    {"Clodsire", 3, 4}, // #980
-    {"Farigiraf", 0, 13}, // #981
-    {"Dudunsparce", 0, -1}, // #982
-    {"Kingambit", 16, 8}, // #983
-    {"Colmilargo", 4, 1}, // #984
-    {"Colagrito", 17, 13}, // #985
-    {"Furioseta", 11, 16}, // #986
-    {"Melenaleteo", 7, 17}, // #987
-    {"Reptalada", 6, 1}, // #988
-    {"Pelarena", 12, 4}, // #989
-    {"Ferrodada", 4, 8}, // #990
-    {"Ferrosaco", 14, 10}, // #991
-    {"Ferropalmas", 1, 12}, // #992
-    {"Ferrocuello", 16, 2}, // #993
-    {"Ferropolilla", 9, 3}, // #994
-    {"Ferropuas", 5, 12}, // #995
-    {"Frigibax", 15, 14}, // #996
-    {"Arctibax", 15, 14}, // #997
-    {"Baxcalibur", 15, 14}, // #998
-    {"Gimmighoul", 7, -1}, // #999
-    {"Gholdengo", 8, 7}, // #1000
-    {"Wo-Chien", 16, 11}, // #1001
-    {"Chien-Pao", 16, 14}, // #1002
-    {"Ting-Lu", 16, 4}, // #1003
-    {"Chi-Yu", 16, 9}, // #1004
-    {"Bramaluna", 15, 16}, // #1005
-    {"Ferropaladin", 17, 1}, // #1006
-    {"Koraidon", 1, 15}, // #1007
-    {"Miraidon", 12, 15}, // #1008
-    {"Ondulagua", 10, 15}, // #1009
-    {"Ferroverdor", 11, 13}, // #1010
-    {"Dipplin", 11, 15}, // #1011
-    {"Poltchageist", 11, 7}, // #1012
-    {"Sinistcha", 11, 7}, // #1013
-    {"Okidogi", 3, 1}, // #1014
-    {"Munkidori", 3, 13}, // #1015
-    {"Fezandipiti", 3, 17}, // #1016
-    {"Ogerpon", 11, -1}, // #1017
-    {"Archaludon", 8, 15}, // #1018
-    {"Hydrapple", 11, 15}, // #1019
-    {"Flamariete", 9, 15}, // #1020
-    {"Electrofuria", 12, 15}, // #1021
-    {"Ferromole", 5, 13}, // #1022
-    {"Ferrotesta", 8, 13}, // #1023
-    {"Terapagos", 0, -1}, // #1024
-    {"Pecharunt", 3, 7}, // #1025
+    {"Desconocido", -1, -1, 45},
+    {"Bulbasaur", 11, 3, 45}, // #1
+    {"Ivysaur", 11, 3, 45}, // #2
+    {"Venusaur", 11, 3, 45}, // #3
+    {"Charmander", 9, -1, 45}, // #4
+    {"Charmeleon", 9, -1, 45}, // #5
+    {"Charizard", 9, 2, 45}, // #6
+    {"Squirtle", 10, -1, 45}, // #7
+    {"Wartortle", 10, -1, 45}, // #8
+    {"Blastoise", 10, -1, 45}, // #9
+    {"Caterpie", 6, -1, 255}, // #10
+    {"Metapod", 6, -1, 120}, // #11
+    {"Butterfree", 6, 2, 45}, // #12
+    {"Weedle", 6, 3, 255}, // #13
+    {"Kakuna", 6, 3, 120}, // #14
+    {"Beedrill", 6, 3, 45}, // #15
+    {"Pidgey", 0, 2, 255}, // #16
+    {"Pidgeotto", 0, 2, 120}, // #17
+    {"Pidgeot", 0, 2, 45}, // #18
+    {"Rattata", 0, -1, 255}, // #19
+    {"Raticate", 0, -1, 127}, // #20
+    {"Spearow", 0, 2, 255}, // #21
+    {"Fearow", 0, 2, 90}, // #22
+    {"Ekans", 3, -1, 255}, // #23
+    {"Arbok", 3, -1, 90}, // #24
+    {"Pikachu", 12, -1, 190}, // #25
+    {"Raichu", 12, -1, 75}, // #26
+    {"Sandshrew", 4, -1, 255}, // #27
+    {"Sandslash", 4, -1, 90}, // #28
+    {"Nidoran(F)", 3, -1, 235}, // #29
+    {"Nidorina", 3, -1, 120}, // #30
+    {"Nidoqueen", 3, 4, 45}, // #31
+    {"Nidoran(M)", 3, -1, 235}, // #32
+    {"Nidorino", 3, -1, 120}, // #33
+    {"Nidoking", 3, 4, 45}, // #34
+    {"Clefairy", 17, -1, 150}, // #35
+    {"Clefable", 17, -1, 25}, // #36
+    {"Vulpix", 9, -1, 190}, // #37
+    {"Ninetales", 9, -1, 75}, // #38
+    {"Jigglypuff", 0, 17, 170}, // #39
+    {"Wigglytuff", 0, 17, 50}, // #40
+    {"Zubat", 3, 2, 255}, // #41
+    {"Golbat", 3, 2, 90}, // #42
+    {"Oddish", 11, 3, 255}, // #43
+    {"Gloom", 11, 3, 120}, // #44
+    {"Vileplume", 11, 3, 45}, // #45
+    {"Paras", 6, 11, 190}, // #46
+    {"Parasect", 6, 11, 75}, // #47
+    {"Venonat", 6, 3, 190}, // #48
+    {"Venomoth", 6, 3, 75}, // #49
+    {"Diglett", 4, -1, 255}, // #50
+    {"Dugtrio", 4, -1, 50}, // #51
+    {"Meowth", 0, -1, 255}, // #52
+    {"Persian", 0, -1, 90}, // #53
+    {"Psyduck", 10, -1, 190}, // #54
+    {"Golduck", 10, -1, 75}, // #55
+    {"Mankey", 1, -1, 190}, // #56
+    {"Primeape", 1, -1, 75}, // #57
+    {"Growlithe", 9, -1, 190}, // #58
+    {"Arcanine", 9, -1, 75}, // #59
+    {"Poliwag", 10, -1, 255}, // #60
+    {"Poliwhirl", 10, -1, 120}, // #61
+    {"Poliwrath", 10, 1, 45}, // #62
+    {"Abra", 13, -1, 200}, // #63
+    {"Kadabra", 13, -1, 100}, // #64
+    {"Alakazam", 13, -1, 50}, // #65
+    {"Machop", 1, -1, 180}, // #66
+    {"Machoke", 1, -1, 90}, // #67
+    {"Machamp", 1, -1, 45}, // #68
+    {"Bellsprout", 11, 3, 255}, // #69
+    {"Weepinbell", 11, 3, 120}, // #70
+    {"Victreebel", 11, 3, 45}, // #71
+    {"Tentacool", 10, 3, 190}, // #72
+    {"Tentacruel", 10, 3, 60}, // #73
+    {"Geodude", 5, 4, 255}, // #74
+    {"Graveler", 5, 4, 120}, // #75
+    {"Golem", 5, 4, 45}, // #76
+    {"Ponyta", 9, -1, 190}, // #77
+    {"Rapidash", 9, -1, 60}, // #78
+    {"Slowpoke", 10, 13, 190}, // #79
+    {"Slowbro", 10, 13, 75}, // #80
+    {"Magnemite", 12, 8, 190}, // #81
+    {"Magneton", 12, 8, 60}, // #82
+    {"Farfetch'd", 0, 2, 45}, // #83
+    {"Doduo", 0, 2, 190}, // #84
+    {"Dodrio", 0, 2, 45}, // #85
+    {"Seel", 10, -1, 190}, // #86
+    {"Dewgong", 10, 14, 75}, // #87
+    {"Grimer", 3, -1, 190}, // #88
+    {"Muk", 3, -1, 75}, // #89
+    {"Shellder", 10, -1, 190}, // #90
+    {"Cloyster", 10, 14, 60}, // #91
+    {"Gastly", 7, 3, 190}, // #92
+    {"Haunter", 7, 3, 90}, // #93
+    {"Gengar", 7, 3, 45}, // #94
+    {"Onix", 5, 4, 45}, // #95
+    {"Drowzee", 13, -1, 190}, // #96
+    {"Hypno", 13, -1, 75}, // #97
+    {"Krabby", 10, -1, 225}, // #98
+    {"Kingler", 10, -1, 60}, // #99
+    {"Voltorb", 12, -1, 190}, // #100
+    {"Electrode", 12, -1, 60}, // #101
+    {"Exeggcute", 11, 13, 90}, // #102
+    {"Exeggutor", 11, 13, 45}, // #103
+    {"Cubone", 4, -1, 190}, // #104
+    {"Marowak", 4, -1, 75}, // #105
+    {"Hitmonlee", 1, -1, 45}, // #106
+    {"Hitmonchan", 1, -1, 45}, // #107
+    {"Lickitung", 0, -1, 45}, // #108
+    {"Koffing", 3, -1, 190}, // #109
+    {"Weezing", 3, -1, 60}, // #110
+    {"Rhyhorn", 4, 5, 120}, // #111
+    {"Rhydon", 4, 5, 60}, // #112
+    {"Chansey", 0, -1, 30}, // #113
+    {"Tangela", 11, -1, 45}, // #114
+    {"Kangaskhan", 0, -1, 45}, // #115
+    {"Horsea", 10, -1, 225}, // #116
+    {"Seadra", 10, -1, 75}, // #117
+    {"Goldeen", 10, -1, 225}, // #118
+    {"Seaking", 10, -1, 60}, // #119
+    {"Staryu", 10, -1, 225}, // #120
+    {"Starmie", 10, 13, 60}, // #121
+    {"Mr. Mime", 13, 17, 45}, // #122
+    {"Scyther", 6, 2, 45}, // #123
+    {"Jynx", 14, 13, 45}, // #124
+    {"Electabuzz", 12, -1, 45}, // #125
+    {"Magmar", 9, -1, 45}, // #126
+    {"Pinsir", 6, -1, 45}, // #127
+    {"Tauros", 0, -1, 45}, // #128
+    {"Magikarp", 10, -1, 255}, // #129
+    {"Gyarados", 10, 2, 45}, // #130
+    {"Lapras", 10, 14, 45}, // #131
+    {"Ditto", 0, -1, 35}, // #132
+    {"Eevee", 0, -1, 45}, // #133
+    {"Vaporeon", 10, -1, 45}, // #134
+    {"Jolteon", 12, -1, 45}, // #135
+    {"Flareon", 9, -1, 45}, // #136
+    {"Porygon", 0, -1, 45}, // #137
+    {"Omanyte", 5, 10, 45}, // #138
+    {"Omastar", 5, 10, 45}, // #139
+    {"Kabuto", 5, 10, 45}, // #140
+    {"Kabutops", 5, 10, 45}, // #141
+    {"Aerodactyl", 5, 2, 45}, // #142
+    {"Snorlax", 0, -1, 25}, // #143
+    {"Articuno", 14, 2, 3}, // #144
+    {"Zapdos", 12, 2, 3}, // #145
+    {"Moltres", 9, 2, 3}, // #146
+    {"Dratini", 15, -1, 45}, // #147
+    {"Dragonair", 15, -1, 45}, // #148
+    {"Dragonite", 15, 2, 45}, // #149
+    {"Mewtwo", 13, -1, 3}, // #150
+    {"Mew", 13, -1, 45}, // #151
+    {"Chikorita", 11, -1, 45}, // #152
+    {"Bayleef", 11, -1, 45}, // #153
+    {"Meganium", 11, -1, 45}, // #154
+    {"Cyndaquil", 9, -1, 45}, // #155
+    {"Quilava", 9, -1, 45}, // #156
+    {"Typhlosion", 9, -1, 45}, // #157
+    {"Totodile", 10, -1, 45}, // #158
+    {"Croconaw", 10, -1, 45}, // #159
+    {"Feraligatr", 10, -1, 45}, // #160
+    {"Sentret", 0, -1, 255}, // #161
+    {"Furret", 0, -1, 90}, // #162
+    {"Hoothoot", 0, 2, 255}, // #163
+    {"Noctowl", 0, 2, 90}, // #164
+    {"Ledyba", 6, 2, 255}, // #165
+    {"Ledian", 6, 2, 90}, // #166
+    {"Spinarak", 6, 3, 255}, // #167
+    {"Ariados", 6, 3, 90}, // #168
+    {"Crobat", 3, 2, 90}, // #169
+    {"Chinchou", 10, 12, 190}, // #170
+    {"Lanturn", 10, 12, 75}, // #171
+    {"Pichu", 12, -1, 190}, // #172
+    {"Cleffa", 17, -1, 150}, // #173
+    {"Igglybuff", 0, 17, 170}, // #174
+    {"Togepi", 17, -1, 190}, // #175
+    {"Togetic", 17, 2, 75}, // #176
+    {"Natu", 13, 2, 190}, // #177
+    {"Xatu", 13, 2, 75}, // #178
+    {"Mareep", 12, -1, 235}, // #179
+    {"Flaaffy", 12, -1, 120}, // #180
+    {"Ampharos", 12, -1, 45}, // #181
+    {"Bellossom", 11, -1, 45}, // #182
+    {"Marill", 10, 17, 190}, // #183
+    {"Azumarill", 10, 17, 75}, // #184
+    {"Sudowoodo", 5, -1, 65}, // #185
+    {"Politoed", 10, -1, 45}, // #186
+    {"Hoppip", 11, 2, 255}, // #187
+    {"Skiploom", 11, 2, 120}, // #188
+    {"Jumpluff", 11, 2, 45}, // #189
+    {"Aipom", 0, -1, 45}, // #190
+    {"Sunkern", 11, -1, 235}, // #191
+    {"Sunflora", 11, -1, 120}, // #192
+    {"Yanma", 6, 2, 75}, // #193
+    {"Wooper", 10, 4, 255}, // #194
+    {"Quagsire", 10, 4, 90}, // #195
+    {"Espeon", 13, -1, 45}, // #196
+    {"Umbreon", 16, -1, 45}, // #197
+    {"Murkrow", 16, 2, 30}, // #198
+    {"Slowking", 10, 13, 70}, // #199
+    {"Misdreavus", 7, -1, 45}, // #200
+    {"Unown", 13, -1, 225}, // #201
+    {"Wobbuffet", 13, -1, 45}, // #202
+    {"Girafarig", 0, 13, 60}, // #203
+    {"Pineco", 6, -1, 190}, // #204
+    {"Forretress", 6, 8, 75}, // #205
+    {"Dunsparce", 0, -1, 190}, // #206
+    {"Gligar", 4, 2, 60}, // #207
+    {"Steelix", 8, 4, 25}, // #208
+    {"Snubbull", 17, -1, 190}, // #209
+    {"Granbull", 17, -1, 75}, // #210
+    {"Qwilfish", 10, 3, 45}, // #211
+    {"Scizor", 6, 8, 25}, // #212
+    {"Shuckle", 6, 5, 190}, // #213
+    {"Heracross", 6, 1, 45}, // #214
+    {"Sneasel", 16, 14, 60}, // #215
+    {"Teddiursa", 0, -1, 120}, // #216
+    {"Ursaring", 0, -1, 60}, // #217
+    {"Slugma", 9, -1, 190}, // #218
+    {"Magcargo", 9, 5, 75}, // #219
+    {"Swinub", 14, 4, 225}, // #220
+    {"Piloswine", 14, 4, 75}, // #221
+    {"Corsola", 10, 5, 60}, // #222
+    {"Remoraid", 10, -1, 190}, // #223
+    {"Octillery", 10, -1, 75}, // #224
+    {"Delibird", 14, 2, 45}, // #225
+    {"Mantine", 10, 2, 25}, // #226
+    {"Skarmory", 8, 2, 25}, // #227
+    {"Houndour", 16, 9, 120}, // #228
+    {"Houndoom", 16, 9, 45}, // #229
+    {"Kingdra", 10, 15, 45}, // #230
+    {"Phanpy", 4, -1, 120}, // #231
+    {"Donphan", 4, -1, 60}, // #232
+    {"Porygon2", 0, -1, 45}, // #233
+    {"Stantler", 0, -1, 45}, // #234
+    {"Smeargle", 0, -1, 45}, // #235
+    {"Tyrogue", 1, -1, 75}, // #236
+    {"Hitmontop", 1, -1, 45}, // #237
+    {"Smoochum", 14, 13, 45}, // #238
+    {"Elekid", 12, -1, 45}, // #239
+    {"Magby", 9, -1, 45}, // #240
+    {"Miltank", 0, -1, 45}, // #241
+    {"Blissey", 0, -1, 30}, // #242
+    {"Raikou", 12, -1, 3}, // #243
+    {"Entei", 9, -1, 3}, // #244
+    {"Suicune", 10, -1, 3}, // #245
+    {"Larvitar", 5, 4, 45}, // #246
+    {"Pupitar", 5, 4, 45}, // #247
+    {"Tyranitar", 5, 16, 45}, // #248
+    {"Lugia", 13, 2, 3}, // #249
+    {"Ho-Oh", 9, 2, 3}, // #250
+    {"Celebi", 13, 11, 45}, // #251
+    {"Treecko", 11, -1, 45}, // #252
+    {"Grovyle", 11, -1, 45}, // #253
+    {"Sceptile", 11, -1, 45}, // #254
+    {"Torchic", 9, -1, 45}, // #255
+    {"Combusken", 9, 1, 45}, // #256
+    {"Blaziken", 9, 1, 45}, // #257
+    {"Mudkip", 10, -1, 45}, // #258
+    {"Marshtomp", 10, 4, 45}, // #259
+    {"Swampert", 10, 4, 45}, // #260
+    {"Poochyena", 16, -1, 255}, // #261
+    {"Mightyena", 16, -1, 127}, // #262
+    {"Zigzagoon", 0, -1, 255}, // #263
+    {"Linoone", 0, -1, 90}, // #264
+    {"Wurmple", 6, -1, 255}, // #265
+    {"Silcoon", 6, -1, 120}, // #266
+    {"Beautifly", 6, 2, 45}, // #267
+    {"Cascoon", 6, -1, 120}, // #268
+    {"Dustox", 6, 3, 45}, // #269
+    {"Lotad", 10, 11, 255}, // #270
+    {"Lombre", 10, 11, 120}, // #271
+    {"Ludicolo", 10, 11, 45}, // #272
+    {"Seedot", 11, -1, 255}, // #273
+    {"Nuzleaf", 11, 16, 120}, // #274
+    {"Shiftry", 11, 16, 45}, // #275
+    {"Taillow", 0, 2, 200}, // #276
+    {"Swellow", 0, 2, 45}, // #277
+    {"Wingull", 10, 2, 190}, // #278
+    {"Pelipper", 10, 2, 45}, // #279
+    {"Ralts", 13, 17, 235}, // #280
+    {"Kirlia", 13, 17, 120}, // #281
+    {"Gardevoir", 13, 17, 45}, // #282
+    {"Surskit", 6, 10, 200}, // #283
+    {"Masquerain", 6, 2, 75}, // #284
+    {"Shroomish", 11, -1, 255}, // #285
+    {"Breloom", 11, 1, 90}, // #286
+    {"Slakoth", 0, -1, 255}, // #287
+    {"Vigoroth", 0, -1, 120}, // #288
+    {"Slaking", 0, -1, 45}, // #289
+    {"Nincada", 6, 4, 255}, // #290
+    {"Ninjask", 6, 2, 120}, // #291
+    {"Shedinja", 6, 7, 45}, // #292
+    {"Whismur", 0, -1, 190}, // #293
+    {"Loudred", 0, -1, 120}, // #294
+    {"Exploud", 0, -1, 45}, // #295
+    {"Makuhita", 1, -1, 180}, // #296
+    {"Hariyama", 1, -1, 200}, // #297
+    {"Azurill", 0, 17, 150}, // #298
+    {"Nosepass", 5, -1, 255}, // #299
+    {"Skitty", 0, -1, 255}, // #300
+    {"Delcatty", 0, -1, 60}, // #301
+    {"Sableye", 16, 7, 45}, // #302
+    {"Mawile", 8, 17, 45}, // #303
+    {"Aron", 8, 5, 180}, // #304
+    {"Lairon", 8, 5, 90}, // #305
+    {"Aggron", 8, 5, 45}, // #306
+    {"Meditite", 1, 13, 180}, // #307
+    {"Medicham", 1, 13, 90}, // #308
+    {"Electrike", 12, -1, 120}, // #309
+    {"Manectric", 12, -1, 45}, // #310
+    {"Plusle", 12, -1, 200}, // #311
+    {"Minun", 12, -1, 200}, // #312
+    {"Volbeat", 6, -1, 150}, // #313
+    {"Illumise", 6, -1, 150}, // #314
+    {"Roselia", 11, 3, 150}, // #315
+    {"Gulpin", 3, -1, 225}, // #316
+    {"Swalot", 3, -1, 75}, // #317
+    {"Carvanha", 10, 16, 225}, // #318
+    {"Sharpedo", 10, 16, 60}, // #319
+    {"Wailmer", 10, -1, 125}, // #320
+    {"Wailord", 10, -1, 60}, // #321
+    {"Numel", 9, 4, 255}, // #322
+    {"Camerupt", 9, 4, 150}, // #323
+    {"Torkoal", 9, -1, 90}, // #324
+    {"Spoink", 13, -1, 255}, // #325
+    {"Grumpig", 13, -1, 60}, // #326
+    {"Spinda", 0, -1, 255}, // #327
+    {"Trapinch", 4, -1, 255}, // #328
+    {"Vibrava", 4, 15, 120}, // #329
+    {"Flygon", 4, 15, 45}, // #330
+    {"Cacnea", 11, -1, 190}, // #331
+    {"Cacturne", 11, 16, 60}, // #332
+    {"Swablu", 0, 2, 255}, // #333
+    {"Altaria", 15, 2, 45}, // #334
+    {"Zangoose", 0, -1, 90}, // #335
+    {"Seviper", 3, -1, 90}, // #336
+    {"Lunatone", 5, 13, 45}, // #337
+    {"Solrock", 5, 13, 45}, // #338
+    {"Barboach", 10, 4, 190}, // #339
+    {"Whiscash", 10, 4, 75}, // #340
+    {"Corphish", 10, -1, 205}, // #341
+    {"Crawdaunt", 10, 16, 155}, // #342
+    {"Baltoy", 4, 13, 255}, // #343
+    {"Claydol", 4, 13, 90}, // #344
+    {"Lileep", 5, 11, 45}, // #345
+    {"Cradily", 5, 11, 45}, // #346
+    {"Anorith", 5, 6, 45}, // #347
+    {"Armaldo", 5, 6, 45}, // #348
+    {"Feebas", 10, -1, 255}, // #349
+    {"Milotic", 10, -1, 60}, // #350
+    {"Castform", 0, -1, 45}, // #351
+    {"Kecleon", 0, -1, 200}, // #352
+    {"Shuppet", 7, -1, 225}, // #353
+    {"Banette", 7, -1, 45}, // #354
+    {"Duskull", 7, -1, 190}, // #355
+    {"Dusclops", 7, -1, 90}, // #356
+    {"Tropius", 11, 2, 200}, // #357
+    {"Chimecho", 13, -1, 45}, // #358
+    {"Absol", 16, -1, 30}, // #359
+    {"Wynaut", 13, -1, 125}, // #360
+    {"Snorunt", 14, -1, 190}, // #361
+    {"Glalie", 14, -1, 75}, // #362
+    {"Spheal", 14, 10, 255}, // #363
+    {"Sealeo", 14, 10, 120}, // #364
+    {"Walrein", 14, 10, 45}, // #365
+    {"Clamperl", 10, -1, 255}, // #366
+    {"Huntail", 10, -1, 60}, // #367
+    {"Gorebyss", 10, -1, 60}, // #368
+    {"Relicanth", 10, 5, 25}, // #369
+    {"Luvdisc", 10, -1, 225}, // #370
+    {"Bagon", 15, -1, 45}, // #371
+    {"Shelgon", 15, -1, 45}, // #372
+    {"Salamence", 15, 2, 45}, // #373
+    {"Beldum", 8, 13, 3}, // #374
+    {"Metang", 8, 13, 3}, // #375
+    {"Metagross", 8, 13, 3}, // #376
+    {"Regirock", 5, -1, 3}, // #377
+    {"Regice", 14, -1, 3}, // #378
+    {"Registeel", 8, -1, 3}, // #379
+    {"Latias", 15, 13, 3}, // #380
+    {"Latios", 15, 13, 3}, // #381
+    {"Kyogre", 10, -1, 3}, // #382
+    {"Groudon", 4, -1, 3}, // #383
+    {"Rayquaza", 15, 2, 45}, // #384
+    {"Jirachi", 8, 13, 3}, // #385
+    {"Deoxys", 13, -1, 3}, // #386
+    {"Turtwig", 11, -1, 45}, // #387
+    {"Grotle", 11, -1, 45}, // #388
+    {"Torterra", 11, 4, 45}, // #389
+    {"Chimchar", 9, -1, 45}, // #390
+    {"Monferno", 9, 1, 45}, // #391
+    {"Infernape", 9, 1, 45}, // #392
+    {"Piplup", 10, -1, 45}, // #393
+    {"Prinplup", 10, -1, 45}, // #394
+    {"Empoleon", 10, 8, 45}, // #395
+    {"Starly", 0, 2, 255}, // #396
+    {"Staravia", 0, 2, 120}, // #397
+    {"Staraptor", 0, 2, 45}, // #398
+    {"Bidoof", 0, -1, 255}, // #399
+    {"Bibarel", 0, 10, 127}, // #400
+    {"Kricketot", 6, -1, 255}, // #401
+    {"Kricketune", 6, -1, 45}, // #402
+    {"Shinx", 12, -1, 235}, // #403
+    {"Luxio", 12, -1, 120}, // #404
+    {"Luxray", 12, -1, 45}, // #405
+    {"Budew", 11, 3, 255}, // #406
+    {"Roserade", 11, 3, 75}, // #407
+    {"Cranidos", 5, -1, 45}, // #408
+    {"Rampardos", 5, -1, 45}, // #409
+    {"Shieldon", 5, 8, 45}, // #410
+    {"Bastiodon", 5, 8, 45}, // #411
+    {"Burmy", 6, -1, 120}, // #412
+    {"Wormadam", 6, 11, 45}, // #413
+    {"Mothim", 6, 2, 45}, // #414
+    {"Combee", 6, 2, 120}, // #415
+    {"Vespiquen", 6, 2, 45}, // #416
+    {"Pachirisu", 12, -1, 200}, // #417
+    {"Buizel", 10, -1, 190}, // #418
+    {"Floatzel", 10, -1, 75}, // #419
+    {"Cherubi", 11, -1, 190}, // #420
+    {"Cherrim", 11, -1, 75}, // #421
+    {"Shellos", 10, -1, 190}, // #422
+    {"Gastrodon", 10, 4, 75}, // #423
+    {"Ambipom", 0, -1, 45}, // #424
+    {"Drifloon", 7, 2, 125}, // #425
+    {"Drifblim", 7, 2, 60}, // #426
+    {"Buneary", 0, -1, 190}, // #427
+    {"Lopunny", 0, -1, 60}, // #428
+    {"Mismagius", 7, -1, 45}, // #429
+    {"Honchkrow", 16, 2, 30}, // #430
+    {"Glameow", 0, -1, 190}, // #431
+    {"Purugly", 0, -1, 75}, // #432
+    {"Chingling", 13, -1, 120}, // #433
+    {"Stunky", 3, 16, 225}, // #434
+    {"Skuntank", 3, 16, 60}, // #435
+    {"Bronzor", 8, 13, 255}, // #436
+    {"Bronzong", 8, 13, 90}, // #437
+    {"Bonsly", 5, -1, 255}, // #438
+    {"Mime Jr.", 13, 17, 145}, // #439
+    {"Happiny", 0, -1, 130}, // #440
+    {"Chatot", 0, 2, 30}, // #441
+    {"Spiritomb", 7, 16, 100}, // #442
+    {"Gible", 15, 4, 45}, // #443
+    {"Gabite", 15, 4, 45}, // #444
+    {"Garchomp", 15, 4, 45}, // #445
+    {"Munchlax", 0, -1, 50}, // #446
+    {"Riolu", 1, -1, 75}, // #447
+    {"Lucario", 1, 8, 45}, // #448
+    {"Hippopotas", 4, -1, 140}, // #449
+    {"Hippowdon", 4, -1, 60}, // #450
+    {"Skorupi", 3, 6, 120}, // #451
+    {"Drapion", 3, 16, 45}, // #452
+    {"Croagunk", 3, 1, 140}, // #453
+    {"Toxicroak", 3, 1, 75}, // #454
+    {"Carnivine", 11, -1, 200}, // #455
+    {"Finneon", 10, -1, 190}, // #456
+    {"Lumineon", 10, -1, 75}, // #457
+    {"Mantyke", 10, 2, 25}, // #458
+    {"Snover", 11, 14, 120}, // #459
+    {"Abomasnow", 11, 14, 60}, // #460
+    {"Weavile", 16, 14, 45}, // #461
+    {"Magnezone", 12, 8, 30}, // #462
+    {"Lickilicky", 0, -1, 30}, // #463
+    {"Rhyperior", 4, 5, 30}, // #464
+    {"Tangrowth", 11, -1, 30}, // #465
+    {"Electivire", 12, -1, 30}, // #466
+    {"Magmortar", 9, -1, 30}, // #467
+    {"Togekiss", 17, 2, 30}, // #468
+    {"Yanmega", 6, 2, 30}, // #469
+    {"Leafeon", 11, -1, 45}, // #470
+    {"Glaceon", 14, -1, 45}, // #471
+    {"Gliscor", 4, 2, 30}, // #472
+    {"Mamoswine", 14, 4, 50}, // #473
+    {"Porygon-Z", 0, -1, 30}, // #474
+    {"Gallade", 13, 1, 45}, // #475
+    {"Probopass", 5, 8, 60}, // #476
+    {"Dusknoir", 7, -1, 45}, // #477
+    {"Froslass", 14, 7, 75}, // #478
+    {"Rotom", 12, 7, 45}, // #479
+    {"Uxie", 13, -1, 3}, // #480
+    {"Mesprit", 13, -1, 3}, // #481
+    {"Azelf", 13, -1, 3}, // #482
+    {"Dialga", 8, 15, 3}, // #483
+    {"Palkia", 10, 15, 3}, // #484
+    {"Heatran", 9, 8, 3}, // #485
+    {"Regigigas", 0, -1, 3}, // #486
+    {"Giratina", 7, 15, 3}, // #487
+    {"Cresselia", 13, -1, 3}, // #488
+    {"Phione", 10, -1, 30}, // #489
+    {"Manaphy", 10, -1, 3}, // #490
+    {"Darkrai", 16, -1, 3}, // #491
+    {"Shaymin", 11, -1, 45}, // #492
+    {"Arceus", 0, -1, 3}, // #493
+    {"Victini", 13, 9, 3}, // #494
+    {"Snivy", 11, -1, 45}, // #495
+    {"Servine", 11, -1, 45}, // #496
+    {"Serperior", 11, -1, 45}, // #497
+    {"Tepig", 9, -1, 45}, // #498
+    {"Pignite", 9, 1, 45}, // #499
+    {"Emboar", 9, 1, 45}, // #500
+    {"Oshawott", 10, -1, 45}, // #501
+    {"Dewott", 10, -1, 45}, // #502
+    {"Samurott", 10, -1, 45}, // #503
+    {"Patrat", 0, -1, 255}, // #504
+    {"Watchog", 0, -1, 255}, // #505
+    {"Lillipup", 0, -1, 255}, // #506
+    {"Herdier", 0, -1, 120}, // #507
+    {"Stoutland", 0, -1, 45}, // #508
+    {"Purrloin", 16, -1, 255}, // #509
+    {"Liepard", 16, -1, 90}, // #510
+    {"Pansage", 11, -1, 190}, // #511
+    {"Simisage", 11, -1, 75}, // #512
+    {"Pansear", 9, -1, 190}, // #513
+    {"Simisear", 9, -1, 75}, // #514
+    {"Panpour", 10, -1, 190}, // #515
+    {"Simipour", 10, -1, 75}, // #516
+    {"Munna", 13, -1, 190}, // #517
+    {"Musharna", 13, -1, 75}, // #518
+    {"Pidove", 0, 2, 255}, // #519
+    {"Tranquill", 0, 2, 120}, // #520
+    {"Unfezant", 0, 2, 45}, // #521
+    {"Blitzle", 12, -1, 190}, // #522
+    {"Zebstrika", 12, -1, 75}, // #523
+    {"Roggenrola", 5, -1, 255}, // #524
+    {"Boldore", 5, -1, 120}, // #525
+    {"Gigalith", 5, -1, 45}, // #526
+    {"Woobat", 13, 2, 190}, // #527
+    {"Swoobat", 13, 2, 45}, // #528
+    {"Drilbur", 4, -1, 120}, // #529
+    {"Excadrill", 4, 8, 60}, // #530
+    {"Audino", 0, -1, 255}, // #531
+    {"Timburr", 1, -1, 180}, // #532
+    {"Gurdurr", 1, -1, 90}, // #533
+    {"Conkeldurr", 1, -1, 45}, // #534
+    {"Tympole", 10, -1, 255}, // #535
+    {"Palpitoad", 10, 4, 120}, // #536
+    {"Seismitoad", 10, 4, 45}, // #537
+    {"Throh", 1, -1, 45}, // #538
+    {"Sawk", 1, -1, 45}, // #539
+    {"Sewaddle", 6, 11, 255}, // #540
+    {"Swadloon", 6, 11, 120}, // #541
+    {"Leavanny", 6, 11, 45}, // #542
+    {"Venipede", 6, 3, 255}, // #543
+    {"Whirlipede", 6, 3, 120}, // #544
+    {"Scolipede", 6, 3, 45}, // #545
+    {"Cottonee", 11, 17, 190}, // #546
+    {"Whimsicott", 11, 17, 75}, // #547
+    {"Petilil", 11, -1, 190}, // #548
+    {"Lilligant", 11, -1, 75}, // #549
+    {"Basculin", 10, -1, 25}, // #550
+    {"Sandile", 4, 16, 180}, // #551
+    {"Krokorok", 4, 16, 90}, // #552
+    {"Krookodile", 4, 16, 45}, // #553
+    {"Darumaka", 9, -1, 120}, // #554
+    {"Darmanitan", 9, -1, 60}, // #555
+    {"Maractus", 11, -1, 255}, // #556
+    {"Dwebble", 6, 5, 190}, // #557
+    {"Crustle", 6, 5, 75}, // #558
+    {"Scraggy", 16, 1, 180}, // #559
+    {"Scrafty", 16, 1, 90}, // #560
+    {"Sigilyph", 13, 2, 45}, // #561
+    {"Yamask", 7, -1, 190}, // #562
+    {"Cofagrigus", 7, -1, 90}, // #563
+    {"Tirtouga", 10, 5, 45}, // #564
+    {"Carracosta", 10, 5, 45}, // #565
+    {"Archen", 5, 2, 45}, // #566
+    {"Archeops", 5, 2, 45}, // #567
+    {"Trubbish", 3, -1, 190}, // #568
+    {"Garbodor", 3, -1, 60}, // #569
+    {"Zorua", 16, -1, 75}, // #570
+    {"Zoroark", 16, -1, 45}, // #571
+    {"Minccino", 0, -1, 255}, // #572
+    {"Cinccino", 0, -1, 60}, // #573
+    {"Gothita", 13, -1, 200}, // #574
+    {"Gothorita", 13, -1, 100}, // #575
+    {"Gothitelle", 13, -1, 50}, // #576
+    {"Solosis", 13, -1, 200}, // #577
+    {"Duosion", 13, -1, 100}, // #578
+    {"Reuniclus", 13, -1, 50}, // #579
+    {"Ducklett", 10, 2, 190}, // #580
+    {"Swanna", 10, 2, 45}, // #581
+    {"Vanillite", 14, -1, 255}, // #582
+    {"Vanillish", 14, -1, 120}, // #583
+    {"Vanilluxe", 14, -1, 45}, // #584
+    {"Deerling", 0, 11, 190}, // #585
+    {"Sawsbuck", 0, 11, 75}, // #586
+    {"Emolga", 12, 2, 200}, // #587
+    {"Karrablast", 6, -1, 200}, // #588
+    {"Escavalier", 6, 8, 75}, // #589
+    {"Foongus", 11, 3, 190}, // #590
+    {"Amoonguss", 11, 3, 75}, // #591
+    {"Frillish", 10, 7, 190}, // #592
+    {"Jellicent", 10, 7, 60}, // #593
+    {"Alomomola", 10, -1, 75}, // #594
+    {"Joltik", 6, 12, 190}, // #595
+    {"Galvantula", 6, 12, 75}, // #596
+    {"Ferroseed", 11, 8, 255}, // #597
+    {"Ferrothorn", 11, 8, 90}, // #598
+    {"Klink", 8, -1, 130}, // #599
+    {"Klang", 8, -1, 60}, // #600
+    {"Klinklang", 8, -1, 30}, // #601
+    {"Tynamo", 12, -1, 190}, // #602
+    {"Eelektrik", 12, -1, 60}, // #603
+    {"Eelektross", 12, -1, 30}, // #604
+    {"Elgyem", 13, -1, 255}, // #605
+    {"Beheeyem", 13, -1, 90}, // #606
+    {"Litwick", 7, 9, 190}, // #607
+    {"Lampent", 7, 9, 90}, // #608
+    {"Chandelure", 7, 9, 45}, // #609
+    {"Axew", 15, -1, 75}, // #610
+    {"Fraxure", 15, -1, 60}, // #611
+    {"Haxorus", 15, -1, 45}, // #612
+    {"Cubchoo", 14, -1, 120}, // #613
+    {"Beartic", 14, -1, 60}, // #614
+    {"Cryogonal", 14, -1, 25}, // #615
+    {"Shelmet", 6, -1, 200}, // #616
+    {"Accelgor", 6, -1, 75}, // #617
+    {"Stunfisk", 4, 12, 75}, // #618
+    {"Mienfoo", 1, -1, 180}, // #619
+    {"Mienshao", 1, -1, 45}, // #620
+    {"Druddigon", 15, -1, 45}, // #621
+    {"Golett", 4, 7, 190}, // #622
+    {"Golurk", 4, 7, 90}, // #623
+    {"Pawniard", 16, 8, 120}, // #624
+    {"Bisharp", 16, 8, 45}, // #625
+    {"Bouffalant", 0, -1, 45}, // #626
+    {"Rufflet", 0, 2, 190}, // #627
+    {"Braviary", 0, 2, 60}, // #628
+    {"Vullaby", 16, 2, 190}, // #629
+    {"Mandibuzz", 16, 2, 60}, // #630
+    {"Heatmor", 9, -1, 90}, // #631
+    {"Durant", 6, 8, 90}, // #632
+    {"Deino", 16, 15, 45}, // #633
+    {"Zweilous", 16, 15, 45}, // #634
+    {"Hydreigon", 16, 15, 45}, // #635
+    {"Larvesta", 6, 9, 45}, // #636
+    {"Volcarona", 6, 9, 15}, // #637
+    {"Cobalion", 8, 1, 3}, // #638
+    {"Terrakion", 5, 1, 3}, // #639
+    {"Virizion", 11, 1, 3}, // #640
+    {"Tornadus", 2, -1, 3}, // #641
+    {"Thundurus", 12, 2, 3}, // #642
+    {"Reshiram", 15, 9, 3}, // #643
+    {"Zekrom", 15, 12, 3}, // #644
+    {"Landorus", 4, 2, 3}, // #645
+    {"Kyurem", 15, 14, 3}, // #646
+    {"Keldeo", 10, 1, 3}, // #647
+    {"Meloetta", 0, 13, 3}, // #648
+    {"Genesect", 6, 8, 3}, // #649
+    {"Chespin", 11, -1, 45}, // #650
+    {"Quilladin", 11, -1, 45}, // #651
+    {"Chesnaught", 11, 1, 45}, // #652
+    {"Fennekin", 9, -1, 45}, // #653
+    {"Braixen", 9, -1, 45}, // #654
+    {"Delphox", 9, 13, 45}, // #655
+    {"Froakie", 10, -1, 45}, // #656
+    {"Frogadier", 10, -1, 45}, // #657
+    {"Greninja", 10, 16, 45}, // #658
+    {"Bunnelby", 0, -1, 255}, // #659
+    {"Diggersby", 0, 4, 127}, // #660
+    {"Fletchling", 0, 2, 255}, // #661
+    {"Fletchinder", 9, 2, 120}, // #662
+    {"Talonflame", 9, 2, 45}, // #663
+    {"Scatterbug", 6, -1, 255}, // #664
+    {"Spewpa", 6, -1, 120}, // #665
+    {"Vivillon", 6, 2, 45}, // #666
+    {"Litleo", 9, 0, 220}, // #667
+    {"Pyroar", 9, 0, 65}, // #668
+    {"Flabebe", 17, -1, 225}, // #669
+    {"Floette", 17, -1, 120}, // #670
+    {"Florges", 17, -1, 45}, // #671
+    {"Skiddo", 11, -1, 200}, // #672
+    {"Gogoat", 11, -1, 45}, // #673
+    {"Pancham", 1, -1, 220}, // #674
+    {"Pangoro", 1, 16, 65}, // #675
+    {"Furfrou", 0, -1, 160}, // #676
+    {"Espurr", 13, -1, 190}, // #677
+    {"Meowstic", 13, -1, 75}, // #678
+    {"Honedge", 8, 7, 180}, // #679
+    {"Doublade", 8, 7, 90}, // #680
+    {"Aegislash", 8, 7, 45}, // #681
+    {"Spritzee", 17, -1, 200}, // #682
+    {"Aromatisse", 17, -1, 140}, // #683
+    {"Swirlix", 17, -1, 200}, // #684
+    {"Slurpuff", 17, -1, 140}, // #685
+    {"Inkay", 16, 13, 190}, // #686
+    {"Malamar", 16, 13, 80}, // #687
+    {"Binacle", 5, 10, 120}, // #688
+    {"Barbaracle", 5, 10, 45}, // #689
+    {"Skrelp", 3, 10, 225}, // #690
+    {"Dragalge", 3, 15, 55}, // #691
+    {"Clauncher", 10, -1, 225}, // #692
+    {"Clawitzer", 10, -1, 55}, // #693
+    {"Helioptile", 12, 0, 190}, // #694
+    {"Heliolisk", 12, 0, 75}, // #695
+    {"Tyrunt", 5, 15, 45}, // #696
+    {"Tyrantrum", 5, 15, 45}, // #697
+    {"Amaura", 5, 14, 45}, // #698
+    {"Aurorus", 5, 14, 45}, // #699
+    {"Sylveon", 17, -1, 45}, // #700
+    {"Hawlucha", 1, 2, 100}, // #701
+    {"Dedenne", 12, 17, 180}, // #702
+    {"Carbink", 5, 17, 60}, // #703
+    {"Goomy", 15, -1, 45}, // #704
+    {"Sliggoo", 15, -1, 45}, // #705
+    {"Goodra", 15, -1, 45}, // #706
+    {"Klefki", 8, 17, 75}, // #707
+    {"Phantump", 7, 11, 120}, // #708
+    {"Trevenant", 7, 11, 60}, // #709
+    {"Pumpkaboo", 7, 11, 120}, // #710
+    {"Gourgeist", 7, 11, 60}, // #711
+    {"Bergmite", 14, -1, 190}, // #712
+    {"Avalugg", 14, -1, 55}, // #713
+    {"Noibat", 2, 15, 190}, // #714
+    {"Noivern", 2, 15, 45}, // #715
+    {"Xerneas", 17, -1, 45}, // #716
+    {"Yveltal", 16, 2, 45}, // #717
+    {"Zygarde", 15, 4, 3}, // #718
+    {"Diancie", 5, 17, 3}, // #719
+    {"Hoopa", 13, 7, 3}, // #720
+    {"Volcanion", 9, 10, 3}, // #721
+    {"Rowlet", 11, 2, 45}, // #722
+    {"Dartrix", 11, 2, 45}, // #723
+    {"Decidueye", 11, 7, 45}, // #724
+    {"Litten", 9, -1, 45}, // #725
+    {"Torracat", 9, -1, 45}, // #726
+    {"Incineroar", 9, 16, 45}, // #727
+    {"Popplio", 10, -1, 45}, // #728
+    {"Brionne", 10, -1, 45}, // #729
+    {"Primarina", 10, 17, 45}, // #730
+    {"Pikipek", 0, 2, 255}, // #731
+    {"Trumbeak", 0, 2, 120}, // #732
+    {"Toucannon", 0, 2, 45}, // #733
+    {"Yungoos", 0, -1, 255}, // #734
+    {"Gumshoos", 0, -1, 127}, // #735
+    {"Grubbin", 6, -1, 255}, // #736
+    {"Charjabug", 6, 12, 120}, // #737
+    {"Vikavolt", 6, 12, 45}, // #738
+    {"Crabrawler", 1, -1, 225}, // #739
+    {"Crabominable", 1, 14, 60}, // #740
+    {"Oricorio", 9, 2, 45}, // #741
+    {"Cutiefly", 6, 17, 190}, // #742
+    {"Ribombee", 6, 17, 75}, // #743
+    {"Rockruff", 5, -1, 190}, // #744
+    {"Lycanroc", 5, -1, 90}, // #745
+    {"Wishiwashi", 10, -1, 60}, // #746
+    {"Mareanie", 3, 10, 190}, // #747
+    {"Toxapex", 3, 10, 75}, // #748
+    {"Mudbray", 4, -1, 190}, // #749
+    {"Mudsdale", 4, -1, 60}, // #750
+    {"Dewpider", 10, 6, 200}, // #751
+    {"Araquanid", 10, 6, 100}, // #752
+    {"Fomantis", 11, -1, 190}, // #753
+    {"Lurantis", 11, -1, 75}, // #754
+    {"Morelull", 11, 17, 190}, // #755
+    {"Shiinotic", 11, 17, 75}, // #756
+    {"Salandit", 3, 9, 120}, // #757
+    {"Salazzle", 3, 9, 45}, // #758
+    {"Stufful", 0, 1, 140}, // #759
+    {"Bewear", 0, 1, 70}, // #760
+    {"Bounsweet", 11, -1, 235}, // #761
+    {"Steenee", 11, -1, 120}, // #762
+    {"Tsareena", 11, -1, 45}, // #763
+    {"Comfey", 17, -1, 60}, // #764
+    {"Oranguru", 0, 13, 45}, // #765
+    {"Passimian", 1, -1, 45}, // #766
+    {"Wimpod", 6, 10, 90}, // #767
+    {"Golisopod", 6, 10, 45}, // #768
+    {"Sandygast", 7, 4, 140}, // #769
+    {"Palossand", 7, 4, 60}, // #770
+    {"Pyukumuku", 10, -1, 60}, // #771
+    {"Codigo Cero", 0, -1, 3}, // #772
+    {"Silvally", 0, -1, 3}, // #773
+    {"Minior", 5, 2, 30}, // #774
+    {"Komala", 0, -1, 45}, // #775
+    {"Turtonator", 9, 15, 70}, // #776
+    {"Togedemaru", 12, 8, 180}, // #777
+    {"Mimikyu", 7, 17, 45}, // #778
+    {"Bruxish", 10, 13, 80}, // #779
+    {"Drampa", 0, 15, 70}, // #780
+    {"Dhelmise", 7, 11, 25}, // #781
+    {"Jangmo-o", 15, -1, 45}, // #782
+    {"Hakamo-o", 15, 1, 45}, // #783
+    {"Kommo-o", 15, 1, 45}, // #784
+    {"Tapu Koko", 12, 17, 3}, // #785
+    {"Tapu Lele", 13, 17, 3}, // #786
+    {"Tapu Bulu", 11, 17, 3}, // #787
+    {"Tapu Fini", 10, 17, 3}, // #788
+    {"Cosmog", 13, -1, 45}, // #789
+    {"Cosmoem", 13, -1, 45}, // #790
+    {"Solgaleo", 13, 8, 45}, // #791
+    {"Lunala", 13, 7, 45}, // #792
+    {"Nihilego", 5, 3, 45}, // #793
+    {"Buzzwole", 6, 1, 45}, // #794
+    {"Pheromosa", 6, 1, 45}, // #795
+    {"Xurkitree", 12, -1, 45}, // #796
+    {"Celesteela", 8, 2, 45}, // #797
+    {"Kartana", 11, 8, 45}, // #798
+    {"Guzzlord", 16, 15, 45}, // #799
+    {"Necrozma", 13, -1, 255}, // #800
+    {"Magearna", 8, 17, 3}, // #801
+    {"Marshadow", 1, 7, 3}, // #802
+    {"Poipole", 3, -1, 45}, // #803
+    {"Naganadel", 3, 15, 45}, // #804
+    {"Stakataka", 5, 8, 30}, // #805
+    {"Blacephalon", 9, 7, 30}, // #806
+    {"Zeraora", 12, -1, 3}, // #807
+    {"Meltan", 8, -1, 3}, // #808
+    {"Melmetal", 8, -1, 3}, // #809
+    {"Grookey", 11, -1, 45}, // #810
+    {"Thwackey", 11, -1, 45}, // #811
+    {"Rillaboom", 11, -1, 45}, // #812
+    {"Scorbunny", 9, -1, 45}, // #813
+    {"Raboot", 9, -1, 45}, // #814
+    {"Cinderace", 9, -1, 45}, // #815
+    {"Sobble", 10, -1, 45}, // #816
+    {"Drizzile", 10, -1, 45}, // #817
+    {"Inteleon", 10, -1, 45}, // #818
+    {"Skwovet", 0, -1, 255}, // #819
+    {"Greedent", 0, -1, 90}, // #820
+    {"Rookidee", 2, -1, 255}, // #821
+    {"Corvisquire", 2, -1, 120}, // #822
+    {"Corviknight", 2, 8, 45}, // #823
+    {"Blipbug", 6, -1, 255}, // #824
+    {"Dottler", 6, 13, 120}, // #825
+    {"Orbeetle", 6, 13, 45}, // #826
+    {"Nickit", 16, -1, 255}, // #827
+    {"Thievul", 16, -1, 127}, // #828
+    {"Gossifleur", 11, -1, 190}, // #829
+    {"Eldegoss", 11, -1, 75}, // #830
+    {"Wooloo", 0, -1, 255}, // #831
+    {"Dubwool", 0, -1, 127}, // #832
+    {"Chewtle", 10, -1, 255}, // #833
+    {"Drednaw", 10, 5, 75}, // #834
+    {"Yamper", 12, -1, 255}, // #835
+    {"Boltund", 12, -1, 45}, // #836
+    {"Rolycoly", 5, -1, 255}, // #837
+    {"Carkol", 5, 9, 120}, // #838
+    {"Coalossal", 5, 9, 45}, // #839
+    {"Applin", 11, 15, 255}, // #840
+    {"Flapple", 11, 15, 45}, // #841
+    {"Appletun", 11, 15, 45}, // #842
+    {"Silicobra", 4, -1, 255}, // #843
+    {"Sandaconda", 4, -1, 120}, // #844
+    {"Cramorant", 2, 10, 45}, // #845
+    {"Arrokuda", 10, -1, 255}, // #846
+    {"Barraskewda", 10, -1, 60}, // #847
+    {"Toxel", 12, 3, 75}, // #848
+    {"Toxtricity", 12, 3, 45}, // #849
+    {"Sizzlipede", 9, 6, 190}, // #850
+    {"Centiskorch", 9, 6, 75}, // #851
+    {"Clobbopus", 1, -1, 180}, // #852
+    {"Grapploct", 1, -1, 45}, // #853
+    {"Sinistea", 7, -1, 120}, // #854
+    {"Polteageist", 7, -1, 60}, // #855
+    {"Hatenna", 13, -1, 235}, // #856
+    {"Hattrem", 13, -1, 120}, // #857
+    {"Hatterene", 13, 17, 45}, // #858
+    {"Impidimp", 16, 17, 255}, // #859
+    {"Morgrem", 16, 17, 120}, // #860
+    {"Grimmsnarl", 16, 17, 45}, // #861
+    {"Obstagoon", 16, 0, 45}, // #862
+    {"Perrserker", 8, -1, 90}, // #863
+    {"Cursola", 7, -1, 30}, // #864
+    {"Sirfetch'd", 1, -1, 45}, // #865
+    {"Mr. Rime", 14, 13, 45}, // #866
+    {"Runerigus", 4, 7, 90}, // #867
+    {"Milcery", 17, -1, 200}, // #868
+    {"Alcremie", 17, -1, 100}, // #869
+    {"Falinks", 1, -1, 45}, // #870
+    {"Pincurchin", 12, -1, 75}, // #871
+    {"Snom", 14, 6, 190}, // #872
+    {"Frosmoth", 14, 6, 75}, // #873
+    {"Stonjourner", 5, -1, 60}, // #874
+    {"Eiscue", 14, -1, 60}, // #875
+    {"Indeedee", 13, 0, 30}, // #876
+    {"Morpeko", 12, 16, 180}, // #877
+    {"Cufant", 8, -1, 190}, // #878
+    {"Copperajah", 8, -1, 90}, // #879
+    {"Dracozolt", 12, 15, 45}, // #880
+    {"Arctozolt", 12, 14, 45}, // #881
+    {"Dracovish", 10, 15, 45}, // #882
+    {"Arctovish", 10, 14, 45}, // #883
+    {"Duraludon", 8, 15, 45}, // #884
+    {"Dreepy", 15, 7, 45}, // #885
+    {"Drakloak", 15, 7, 45}, // #886
+    {"Dragapult", 15, 7, 45}, // #887
+    {"Zacian", 17, -1, 10}, // #888
+    {"Zamazenta", 1, -1, 10}, // #889
+    {"Eternatus", 3, 15, 255}, // #890
+    {"Kubfu", 1, -1, 3}, // #891
+    {"Urshifu", 1, 16, 3}, // #892
+    {"Zarude", 16, 11, 3}, // #893
+    {"Regieleki", 12, -1, 3}, // #894
+    {"Regidrago", 15, -1, 3}, // #895
+    {"Glastrier", 14, -1, 3}, // #896
+    {"Spectrier", 7, -1, 3}, // #897
+    {"Calyrex", 13, 11, 3}, // #898
+    {"Wyrdeer", 0, 13, 135}, // #899
+    {"Kleavor", 6, 5, 115}, // #900
+    {"Ursaluna", 4, 0, 75}, // #901
+    {"Basculegion", 10, 7, 135}, // #902
+    {"Sneasler", 1, 3, 135}, // #903
+    {"Overqwil", 16, 3, 135}, // #904
+    {"Enamorus", 17, 2, 3}, // #905
+    {"Sprigatito", 11, -1, 45}, // #906
+    {"Floragato", 11, -1, 45}, // #907
+    {"Meowscarada", 11, 16, 45}, // #908
+    {"Fuecoco", 9, -1, 45}, // #909
+    {"Crocalor", 9, -1, 45}, // #910
+    {"Skeledirge", 9, 7, 45}, // #911
+    {"Quaxly", 10, -1, 45}, // #912
+    {"Quaxwell", 10, -1, 45}, // #913
+    {"Quaquaval", 10, 1, 45}, // #914
+    {"Lechonk", 0, -1, 255}, // #915
+    {"Oinkologne", 0, -1, 100}, // #916
+    {"Tarountula", 6, -1, 255}, // #917
+    {"Spidops", 6, -1, 120}, // #918
+    {"Nymble", 6, -1, 190}, // #919
+    {"Lokix", 6, 16, 30}, // #920
+    {"Pawmi", 12, -1, 190}, // #921
+    {"Pawmo", 12, 1, 80}, // #922
+    {"Pawmot", 12, 1, 45}, // #923
+    {"Tandemaus", 0, -1, 150}, // #924
+    {"Maushold", 0, -1, 75}, // #925
+    {"Fidough", 17, -1, 190}, // #926
+    {"Dachsbun", 17, -1, 90}, // #927
+    {"Smoliv", 11, 0, 255}, // #928
+    {"Dolliv", 11, 0, 120}, // #929
+    {"Arboliva", 11, 0, 45}, // #930
+    {"Squawkabilly", 0, 2, 190}, // #931
+    {"Nacli", 5, -1, 255}, // #932
+    {"Naclstack", 5, -1, 120}, // #933
+    {"Garganacl", 5, -1, 45}, // #934
+    {"Charcadet", 9, -1, 90}, // #935
+    {"Armarouge", 9, 13, 25}, // #936
+    {"Ceruledge", 9, 7, 25}, // #937
+    {"Tadbulb", 12, -1, 190}, // #938
+    {"Bellibolt", 12, -1, 50}, // #939
+    {"Wattrel", 12, 2, 180}, // #940
+    {"Kilowattrel", 12, 2, 90}, // #941
+    {"Maschiff", 16, -1, 150}, // #942
+    {"Mabosstiff", 16, -1, 75}, // #943
+    {"Shroodle", 3, 0, 190}, // #944
+    {"Grafaiai", 3, 0, 90}, // #945
+    {"Bramblin", 11, 7, 190}, // #946
+    {"Brambleghast", 11, 7, 45}, // #947
+    {"Toedscool", 4, 11, 190}, // #948
+    {"Toedscruel", 4, 11, 90}, // #949
+    {"Klawf", 5, -1, 120}, // #950
+    {"Capsakid", 11, -1, 190}, // #951
+    {"Scovillain", 11, 9, 75}, // #952
+    {"Rellor", 6, -1, 190}, // #953
+    {"Rabsca", 6, 13, 45}, // #954
+    {"Flittle", 13, -1, 120}, // #955
+    {"Espathra", 13, -1, 60}, // #956
+    {"Tinkatink", 17, 8, 190}, // #957
+    {"Tinkatuff", 17, 8, 90}, // #958
+    {"Tinkaton", 17, 8, 45}, // #959
+    {"Wiglett", 10, -1, 255}, // #960
+    {"Wugtrio", 10, -1, 50}, // #961
+    {"Bombirdier", 2, 16, 25}, // #962
+    {"Finizen", 10, -1, 200}, // #963
+    {"Palafin", 10, -1, 45}, // #964
+    {"Varoom", 8, 3, 190}, // #965
+    {"Revavroom", 8, 3, 75}, // #966
+    {"Cyclizar", 15, 0, 190}, // #967
+    {"Orthworm", 8, -1, 25}, // #968
+    {"Glimmet", 5, 3, 70}, // #969
+    {"Glimmora", 5, 3, 25}, // #970
+    {"Greavard", 7, -1, 120}, // #971
+    {"Houndstone", 7, -1, 60}, // #972
+    {"Flamigo", 2, 1, 100}, // #973
+    {"Cetoddle", 14, -1, 150}, // #974
+    {"Cetitan", 14, -1, 50}, // #975
+    {"Veluza", 10, 13, 100}, // #976
+    {"Dondozo", 10, -1, 25}, // #977
+    {"Tatsugiri", 15, 10, 100}, // #978
+    {"Annihilape", 1, 7, 45}, // #979
+    {"Clodsire", 3, 4, 90}, // #980
+    {"Farigiraf", 0, 13, 45}, // #981
+    {"Dudunsparce", 0, -1, 45}, // #982
+    {"Kingambit", 16, 8, 25}, // #983
+    {"Colmilargo", 4, 1, 30}, // #984
+    {"Colagrito", 17, 13, 50}, // #985
+    {"Furioseta", 11, 16, 50}, // #986
+    {"Melenaleteo", 7, 17, 30}, // #987
+    {"Reptalada", 6, 1, 30}, // #988
+    {"Pelarena", 12, 4, 30}, // #989
+    {"Ferrodada", 4, 8, 30}, // #990
+    {"Ferrosaco", 14, 10, 50}, // #991
+    {"Ferropalmas", 1, 12, 50}, // #992
+    {"Ferrocuello", 16, 2, 30}, // #993
+    {"Ferropolilla", 9, 3, 30}, // #994
+    {"Ferropuas", 5, 12, 30}, // #995
+    {"Frigibax", 15, 14, 45}, // #996
+    {"Arctibax", 15, 14, 25}, // #997
+    {"Baxcalibur", 15, 14, 10}, // #998
+    {"Gimmighoul", 7, -1, 45}, // #999
+    {"Gholdengo", 8, 7, 45}, // #1000
+    {"Wo-Chien", 16, 11, 6}, // #1001
+    {"Chien-Pao", 16, 14, 6}, // #1002
+    {"Ting-Lu", 16, 4, 6}, // #1003
+    {"Chi-Yu", 16, 9, 6}, // #1004
+    {"Bramaluna", 15, 16, 10}, // #1005
+    {"Ferropaladin", 17, 1, 10}, // #1006
+    {"Koraidon", 1, 15, 3}, // #1007
+    {"Miraidon", 12, 15, 3}, // #1008
+    {"Ondulagua", 10, 15, 5}, // #1009
+    {"Ferroverdor", 11, 13, 5}, // #1010
+    {"Dipplin", 11, 15, 45}, // #1011
+    {"Poltchageist", 11, 7, 120}, // #1012
+    {"Sinistcha", 11, 7, 60}, // #1013
+    {"Okidogi", 3, 1, 3}, // #1014
+    {"Munkidori", 3, 13, 3}, // #1015
+    {"Fezandipiti", 3, 17, 3}, // #1016
+    {"Ogerpon", 11, -1, 5}, // #1017
+    {"Archaludon", 8, 15, 10}, // #1018
+    {"Hydrapple", 11, 15, 10}, // #1019
+    {"Flamariete", 9, 15, 10}, // #1020
+    {"Electrofuria", 12, 15, 10}, // #1021
+    {"Ferromole", 5, 13, 10}, // #1022
+    {"Ferrotesta", 8, 13, 10}, // #1023
+    {"Terapagos", 0, -1, 255}, // #1024
+    {"Pecharunt", 3, 7, 3}, // #1025
 };
 
 inline const EspecieInfo& obtenerEspecie(int monsno) {
