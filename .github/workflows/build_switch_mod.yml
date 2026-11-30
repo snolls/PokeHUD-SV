@@ -115,6 +115,9 @@ jobs:
           open(p, "w").write(txt)
           '
 
+          # Activar render automatico de HUD sin necesidad de pulsar ZL+R
+          sed -i 's/bool showing = false;/bool showing = true;/g' src/common/src/ui/base/root_element.h
+
           # Slot subsdk8 para convivir 100% con Dynamic FPS (subsdk9)
           sed -i 's/create_nso(\${variant} "subsdk9")/create_nso(\${variant} "subsdk8")/g' cmake/modules.cmake
 

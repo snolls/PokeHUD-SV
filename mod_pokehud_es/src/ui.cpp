@@ -11,190 +11,295 @@ using namespace pokehud;
 
 static bool g_temaPurpura = true;
 
-static void aplicarTemaPokemon(bool purpura) {
-    ImGuiStyle& s = ImGui::GetStyle();
-    s.WindowRounding   = 12.0f;
-    s.FrameRounding    = 7.0f;
-    s.GrabRounding     = 7.0f;
-    s.WindowBorderSize = 1.6f;
-    s.WindowPadding    = ImVec2(12.0f, 10.0f);
-    s.ItemSpacing      = ImVec2(7.0f, 5.0f);
-
-    ImVec4* c = s.Colors;
-    if (purpura) {
-        c[ImGuiCol_WindowBg]      = ImVec4(0.06f, 0.04f, 0.15f, 0.90f);
-        c[ImGuiCol_Border]        = ImVec4(0.60f, 0.34f, 0.96f, 0.90f);
-        c[ImGuiCol_TitleBg]       = ImVec4(0.32f, 0.15f, 0.62f, 0.95f);
-        c[ImGuiCol_TitleBgActive] = ImVec4(0.49f, 0.23f, 0.93f, 0.98f);
-        c[ImGuiCol_Button]        = ImVec4(0.42f, 0.21f, 0.78f, 0.85f);
-        c[ImGuiCol_ButtonHovered] = ImVec4(0.55f, 0.30f, 0.95f, 1.00f);
-    } else {
-        c[ImGuiCol_WindowBg]      = ImVec4(0.13f, 0.04f, 0.05f, 0.90f);
-        c[ImGuiCol_Border]        = ImVec4(0.94f, 0.30f, 0.26f, 0.90f);
-        c[ImGuiCol_TitleBg]       = ImVec4(0.54f, 0.11f, 0.13f, 0.95f);
-        c[ImGuiCol_TitleBgActive] = ImVec4(0.84f, 0.16f, 0.16f, 0.98f);
-        c[ImGuiCol_Button]        = ImVec4(0.72f, 0.16f, 0.16f, 0.85f);
-        c[ImGuiCol_ButtonHovered] = ImVec4(0.92f, 0.24f, 0.24f, 1.00f);
-    }
-    c[ImGuiCol_Text]      = ImVec4(0.97f, 0.98f, 1.00f, 1.00f);
-    c[ImGuiCol_FrameBg]   = ImVec4(0.14f, 0.11f, 0.24f, 0.88f);
-    c[ImGuiCol_Separator] = ImVec4(1.00f, 1.00f, 1.00f, 0.15f);
-}
-
-static void dibujarBadgeTipo(int tipoId) {
-    if (tipoId < 0 || tipoId >= 18) return;
-    const auto& meta = TIPOS_ES[tipoId];
-    ImVec4 col(meta.color.r, meta.color.g, meta.color.b, 0.95f);
-    ImGui::PushStyleColor(ImGuiCol_Button, col);
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col);
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, col);
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-    ImGui::SmallButton(meta.nombre);
-    ImGui::PopStyleColor(4);
-}
-
-static void dibujarFilaTipos(const char* etiqueta, ImVec4 colorEtiqueta, const std::vector<int>& lista) {
-    if (lista.empty()) return;
-    ImGui::TextColored(colorEtiqueta, "%s", etiqueta);
-    int enFila = 0;
-    for (size_t i = 0; i < lista.size(); ++i) {
-        if (enFila < 4) {
-            ImGui::SameLine();
-        } else {
-            enFila = 0;
-        }
-        dibujarBadgeTipo(lista[i]);
-        ++enFila;
-    }
+static ImU32 toU32(ImVec4 c) {
+    return ImGui::ColorConvertFloat4ToU32(c);
 }
 
 static ImVec4 colorVida(float ratio) {
-    if (ratio > 0.50f) return ImVec4(0.18f, 0.82f, 0.42f, 1.0f);
-    if (ratio > 0.20f) return ImVec4(0.98f, 0.75f, 0.14f, 1.0f);
-    return ImVec4(0.94f, 0.24f, 0.24f, 1.0f);
+    if (ratio > 0.50f) return ImVec4(0.18f, 0.84f, 0.45f, 1.0f);
+    if (ratio > 0.20f) return ImVec4(0.98f, 0.76f, 0.14f, 1.0f);
+    return ImVec4(0.95f, 0.26f, 0.26f, 1.0f);
 }
 
 static ImVec4 colorIV(int iv) {
-    if (iv >= 31) return ImVec4(0.98f, 0.78f, 0.16f, 1.0f);
-    if (iv >= 26) return ImVec4(0.29f, 0.87f, 0.50f, 1.0f);
-    if (iv >= 16) return ImVec4(0.38f, 0.65f, 0.98f, 1.0f);
-    return ImVec4(0.60f, 0.65f, 0.74f, 1.0f);
+    if (iv >= 31) return ImVec4(0.98f, 0.80f, 0.18f, 1.0f); // Dorado MAX
+    if (iv >= 26) return ImVec4(0.24f, 0.85f, 0.52f, 1.0f); // Verde alto
+    if (iv >= 16) return ImVec4(0.36f, 0.68f, 0.98f, 1.0f); // Azul medio
+    if (iv >= 1)  return ImVec4(0.58f, 0.64f, 0.74f, 1.0f); // Gris bajo
+    return ImVec4(0.94f, 0.34f, 0.34f, 1.0f);               // Rojo 0
 }
 
-void setup_ui() {
-    ROOT.Window([](Window &_) {
-        _.title = "PokeHUD - Pokemon Purpura";
-        _.toggleable = false;
-        _.initialPos = ImVec2(20, 20);
-        _.initialSize = ImVec2(375, 535);
+static void dibujarBarraModerna(float width, float height, float ratio, ImVec4 fillCol) {
+    if (ratio < 0.0f) ratio = 0.0f;
+    if (ratio > 1.0f) ratio = 1.0f;
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    float r = height * 0.5f;
+    dl->AddRectFilled(p, ImVec2(p.x + width, p.y + height), IM_COL32(255, 255, 255, 22), r);
+    if (ratio > 0.01f) {
+        float fw = width * ratio;
+        if (fw < height) fw = height;
+        dl->AddRectFilled(p, ImVec2(p.x + fw, p.y + height), toU32(fillCol), r);
+    }
+    ImGui::Dummy(ImVec2(width, height));
+}
 
-        _.FunctionElement([]() {
-            aplicarTemaPokemon(g_temaPurpura);
-            refrescarVidaEnVivo();
+static void dibujarPildoraTipo(int tipoId) {
+    if (tipoId < 0 || tipoId >= 18) return;
+    const auto& meta = TIPOS_ES[tipoId];
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImVec2 txtSz = ImGui::CalcTextSize(meta.nombre);
+    float padX = 7.0f;
+    float padY = 2.0f;
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    ImVec2 sz(txtSz.x + padX * 2.0f, txtSz.y + padY * 2.0f);
 
-            if (ImGui::SmallButton(g_temaPurpura ? "Tema: Purpura" : "Tema: Escarlata")) {
-                g_temaPurpura = !g_temaPurpura;
+    ImVec4 bg(meta.color.r, meta.color.g, meta.color.b, 0.92f);
+    dl->AddRectFilled(p, ImVec2(p.x + sz.x, p.y + sz.y), toU32(bg), 5.0f);
+    dl->AddText(ImVec2(p.x + padX, p.y + padY), IM_COL32(255, 255, 255, 255), meta.nombre);
+    ImGui::Dummy(sz);
+}
+
+static void dibujarFilaTiposCompacta(const char* mult, ImVec4 multCol, const std::vector<int>& lista) {
+    if (lista.empty()) return;
+    ImGui::TextColored(multCol, "%-5s", mult);
+    float startX = ImGui::GetCursorPosX() + 42.0f;
+    float maxX = ImGui::GetWindowWidth() - 14.0f;
+    ImGui::SameLine(startX);
+
+    for (size_t i = 0; i < lista.size(); ++i) {
+        const auto& meta = TIPOS_ES[lista[i]];
+        float pillW = ImGui::CalcTextSize(meta.nombre).x + 16.0f;
+        if (i > 0) {
+            if (ImGui::GetCursorPosX() + pillW > maxX) {
+                ImGui::SetCursorPosX(startX);
+            } else {
+                ImGui::SameLine(0.0f, 4.0f);
             }
-            ImGui::SameLine();
-            ImGui::TextDisabled("ZL+R: Ocultar | Y: Mover");
+        }
+        dibujarPildoraTipo(lista[i]);
+    }
+}
 
-            ImGui::Separator();
+static void dibujarTarjetaHUD() {
+    refrescarVidaEnVivo();
+    const auto& vivo = obtenerEnemigoVivo();
+    bool modoMenu = InputUtil::isInputToggled();
 
-            const auto& vivo = obtenerEnemigoVivo();
-            if (!vivo.detectado) {
+    // Auto-aparece en combate SIN pulsar ZL+R; se oculta fuera de combate salvo si pulsas ZL+R
+    bool mostrar = (vivo.detectado && vivo.enCombate) || modoMenu;
+    if (!mostrar) return;
+
+    // Estilo moderno minimalista acorde a la UI de Pokemon Purpura / Escarlata
+    ImGuiStyle& s = ImGui::GetStyle();
+    s.WindowRounding   = 10.0f;
+    s.WindowBorderSize = 1.0f;
+    s.WindowPadding    = ImVec2(14.0f, 11.0f);
+    s.ItemSpacing      = ImVec2(6.0f, 5.0f);
+
+    VeredictoJuez juez = evaluarJuez(vivo.ivs);
+
+    // Color de acento: Dorado si es 5IV/6IV o Shiny; Violeta (Purpura) o Rojo (Escarlata)
+    ImVec4 acento = g_temaPurpura
+        ? ImVec4(0.58f, 0.36f, 0.98f, 1.0f)
+        : ImVec4(0.94f, 0.28f, 0.25f, 1.0f);
+    if (vivo.coreParamEncontrado && (juez.esPerfecto || vivo.shiny)) {
+        acento = ImVec4(0.98f, 0.80f, 0.18f, 1.0f);
+    }
+
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.07f, 0.09f, 0.16f, 0.86f));
+    ImGui::PushStyleColor(ImGuiCol_Border,   ImVec4(acento.x, acento.y, acento.z, 0.48f));
+    ImGui::PushStyleColor(ImGuiCol_Text,     ImVec4(0.95f, 0.97f, 1.00f, 1.00f));
+    ImGui::PushStyleColor(ImGuiCol_Separator, ImVec4(1.00f, 1.00f, 1.00f, 0.10f));
+
+    ImGui::SetNextWindowPos(ImVec2(22.0f, 22.0f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(328.0f, 0.0f), ImGuiCond_Always);
+
+    ImGuiWindowFlags flags =
+        ImGuiWindowFlags_NoTitleBar |
+        ImGuiWindowFlags_NoResize |
+        ImGuiWindowFlags_NoScrollbar |
+        ImGuiWindowFlags_NoCollapse |
+        ImGuiWindowFlags_AlwaysAutoResize |
+        ImGuiWindowFlags_NoSavedSettings;
+
+    if (!modoMenu) {
+        flags |= ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoMove;
+    }
+
+    if (ImGui::Begin("##PokeHUD_SV", nullptr, flags)) {
+        // Franja de acento vertical estilo menu oficial Pokemon SV (borde izquierdo)
+        ImVec2 wp = ImGui::GetWindowPos();
+        ImVec2 ws = ImGui::GetWindowSize();
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        dl->AddRectFilled(
+            ImVec2(wp.x, wp.y + 8.0f),
+            ImVec2(wp.x + 4.0f, wp.y + ws.y - 8.0f),
+            toU32(acento),
+            2.0f
+        );
+
+        if (!vivo.detectado || !vivo.enCombate) {
+            ImGui::TextColored(acento, "POKEHUD PALDEA");
+            ImGui::TextDisabled("Listo. Aparecera solo al entrar en combate.");
+            if (modoMenu) {
                 ImGui::Spacing();
-                ImGui::TextColored(ImVec4(0.76f, 0.80f, 1.0f, 1.0f), "Esperando combate enemigo...");
-                ImGui::TextDisabled("Inicia un combate salvaje o contra");
-                ImGui::TextDisabled("entrenador para ver datos en vivo.");
-                return;
+                if (ImGui::SmallButton(g_temaPurpura ? "Tema: Purpura" : "Tema: Escarlata")) {
+                    g_temaPurpura = !g_temaPurpura;
+                }
+                ImGui::SameLine();
+                ImGui::TextDisabled("Y: Mover | ZL+R: Salir");
             }
-
-            // Cabecera del enemigo real
+        } else {
+            // 1. Cabecera: Nombre, Nivel, Shiny
             const auto& esp = obtenerEspecie(vivo.monsNo);
             if (vivo.shiny) {
-                ImGui::TextColored(ImVec4(1.0f, 0.84f, 0.0f, 1.0f), "[SHINY!]");
+                ImGui::TextColored(ImVec4(0.98f, 0.82f, 0.16f, 1.0f), "[SHINY]");
                 ImGui::SameLine();
             }
-
             if (vivo.coreParamEncontrado) {
-                ImGui::Text("#%03d %s  (Nv. %d)", vivo.monsNo, esp.nombre, vivo.nivel);
-                ImGui::TextDisabled("Naturaleza: %s", nombreNaturalezaES(vivo.naturaleza));
-                dibujarBadgeTipo(vivo.tipo1);
-                if (vivo.tipo2 != NINGUNO && vivo.tipo2 != vivo.tipo1) {
-                    ImGui::SameLine();
-                    dibujarBadgeTipo(vivo.tipo2);
-                }
+                ImGui::Text("%s", esp.nombre);
+                ImGui::SameLine();
+                ImGui::TextDisabled("#%03d", vivo.monsNo);
+
+                char nvTxt[20];
+                std::snprintf(nvTxt, sizeof(nvTxt), "Nv. %d", vivo.nivel);
+                float nvW = ImGui::CalcTextSize(nvTxt).x;
+                ImGui::SameLine(ImGui::GetWindowWidth() - nvW - 14.0f);
+                ImGui::TextColored(acento, "%s", nvTxt);
             } else {
-                ImGui::Text("Combate #%d activo", vivo.combatesDetectados);
-                ImGui::TextDisabled("Leyendo estructura CoreParam...");
+                ImGui::Text("Combate activo");
             }
 
-            ImGui::Separator();
+            // Tipos + Teratipo + Naturaleza
+            if (vivo.coreParamEncontrado) {
+                dibujarPildoraTipo(vivo.tipo1);
+                if (vivo.tipo2 != NINGUNO && vivo.tipo2 != vivo.tipo1) {
+                    ImGui::SameLine(0.0f, 5.0f);
+                    dibujarPildoraTipo(vivo.tipo2);
+                }
+                if (vivo.teraTipo >= 0 && vivo.teraTipo < 18) {
+                    ImGui::SameLine(0.0f, 8.0f);
+                    ImGui::TextDisabled("Tera:");
+                    ImGui::SameLine(0.0f, 4.0f);
+                    dibujarPildoraTipo(vivo.teraTipo);
+                }
+                ImGui::TextDisabled("%s", nombreNaturalezaES(vivo.naturaleza));
+            }
 
-            // Vida REAL (PS) actualizada en vivo
+            ImGui::Spacing();
+
+            // 2. Vida en vivo (PS) con barra fina moderna
             float ratio = static_cast<float>(vivo.hpActual) / static_cast<float>(vivo.hpMax > 0 ? vivo.hpMax : 1);
             if (ratio < 0.0f) ratio = 0.0f;
             if (ratio > 1.0f) ratio = 1.0f;
 
-            char hpTxt[48];
-            std::snprintf(hpTxt, sizeof(hpTxt), "PS: %d / %d (%d%%)",
+            ImGui::TextDisabled("PS");
+            char hpRight[40];
+            std::snprintf(hpRight, sizeof(hpRight), "%d / %d  (%d%%)",
                           vivo.hpActual, vivo.hpMax, static_cast<int>(ratio * 100.0f));
-            ImGui::PushStyleColor(ImGuiCol_PlotHistogram, colorVida(ratio));
-            ImGui::ProgressBar(ratio, ImVec2(-1.0f, 18.0f), hpTxt);
-            ImGui::PopStyleColor();
+            float hpW = ImGui::CalcTextSize(hpRight).x;
+            ImGui::SameLine(ImGui::GetWindowWidth() - hpW - 14.0f);
+            ImGui::TextColored(colorVida(ratio), "%s", hpRight);
+            dibujarBarraModerna(ImGui::GetWindowWidth() - 28.0f, 7.0f, ratio, colorVida(ratio));
 
-            if (!vivo.coreParamEncontrado) {
-                return;
+            if (vivo.coreParamEncontrado) {
+                ImGui::Spacing();
+                ImGui::Separator();
+
+                // 3. Efectividad (Debilidades / Resistencias)
+                EfectividadDefensiva ef = calcularEfectividad(vivo.tipo1, vivo.tipo2);
+
+                ImGui::TextDisabled("DEBIL CONTRA");
+                dibujarFilaTiposCompacta("x4", ImVec4(1.00f, 0.28f, 0.28f, 1.0f), ef.debil4x);
+                dibujarFilaTiposCompacta("x2", ImVec4(1.00f, 0.60f, 0.22f, 1.0f), ef.debil2x);
+
+                if (!ef.resiste05x.empty() || !ef.resiste025x.empty() || !ef.inmune0x.empty()) {
+                    ImGui::Spacing();
+                    ImGui::TextDisabled("RESISTE / INMUNE");
+                    dibujarFilaTiposCompacta("x0.5",  ImVec4(0.30f, 0.85f, 0.52f, 1.0f), ef.resiste05x);
+                    dibujarFilaTiposCompacta("x0.25", ImVec4(0.24f, 0.81f, 0.95f, 1.0f), ef.resiste025x);
+                    dibujarFilaTiposCompacta("x0",    ImVec4(0.65f, 0.70f, 0.78f, 1.0f), ef.inmune0x);
+                }
+
+                ImGui::Spacing();
+                ImGui::Separator();
+
+                // 4. IVs Reales en Grid 2 columnas x 3 filas (compacto y limpio)
+                int pct = (juez.total * 100) / 186;
+                ImGui::TextDisabled("GENETICA (IVs 0-31)");
+                char totTxt[32];
+                std::snprintf(totTxt, sizeof(totTxt), "%d%% (%d/6 MAX)", pct, juez.perfectos);
+                float totW = ImGui::CalcTextSize(totTxt).x;
+                ImGui::SameLine(ImGui::GetWindowWidth() - totW - 14.0f);
+                ImGui::TextColored(acento, "%s", totTxt);
+
+                static constexpr const char* CORTO[6] = {"PS ", "Atq", "Def", "AtE", "DfE", "Vel"};
+                float colW = (ImGui::GetWindowWidth() - 38.0f) * 0.5f;
+                float barW = colW - 62.0f;
+
+                for (int row = 0; row < 3; ++row) {
+                    for (int col = 0; col < 2; ++col) {
+                        int i = row + col * 3;
+                        int iv = vivo.ivs[i];
+                        ImVec4 colBar = colorIV(iv);
+
+                        if (col == 1) {
+                            ImGui::SameLine(14.0f + colW + 10.0f);
+                        }
+
+                        ImGui::BeginGroup();
+                        ImGui::TextDisabled("%s", CORTO[i]);
+                        ImGui::SameLine(0.0f, 4.0f);
+                        ImGui::TextColored(colBar, "%2d", iv);
+                        ImGui::SameLine(0.0f, 5.0f);
+                        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 4.0f);
+                        dibujarBarraModerna(barW, 5.0f, static_cast<float>(iv) / 31.0f, colBar);
+                        ImGui::EndGroup();
+                    }
+                }
+
+                ImGui::Spacing();
+
+                // 5. Banner veredicto final (pildora limpia)
+                ImVec2 bp = ImGui::GetCursorScreenPos();
+                float bw = ImGui::GetWindowWidth() - 28.0f;
+                float bh = 22.0f;
+                ImVec4 bgBanner = juez.esPerfecto
+                    ? ImVec4(0.98f, 0.80f, 0.18f, 0.20f)
+                    : ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
+                ImVec4 txBanner = juez.esPerfecto
+                    ? ImVec4(0.98f, 0.84f, 0.22f, 1.0f)
+                    : ImVec4(0.78f, 0.84f, 0.94f, 1.0f);
+
+                dl->AddRectFilled(bp, ImVec2(bp.x + bw, bp.y + bh), toU32(bgBanner), 6.0f);
+                ImVec2 vtSz = ImGui::CalcTextSize(juez.titulo);
+                dl->AddText(
+                    ImVec2(bp.x + (bw - vtSz.x) * 0.5f, bp.y + (bh - vtSz.y) * 0.5f),
+                    toU32(txBanner),
+                    juez.titulo
+                );
+                ImGui::Dummy(ImVec2(bw, bh));
             }
 
-            ImGui::Separator();
-
-            // Debilidades y Fortalezas reales
-            EfectividadDefensiva ef = calcularEfectividad(vivo.tipo1, vivo.tipo2);
-
-            ImGui::TextDisabled("DEBILIDADES (ATACA CON ESTO)");
-            dibujarFilaTipos("x4:", ImVec4(1.00f, 0.25f, 0.25f, 1.0f), ef.debil4x);
-            dibujarFilaTipos("x2:", ImVec4(1.00f, 0.58f, 0.20f, 1.0f), ef.debil2x);
-            if (ef.debil4x.empty() && ef.debil2x.empty()) {
-                ImGui::TextDisabled("Sin debilidades");
-            }
-
-            ImGui::Spacing();
-            ImGui::TextDisabled("FORTALEZAS (RESISTE / INMUNE)");
-            dibujarFilaTipos("x0.5:",  ImVec4(0.35f, 0.85f, 0.50f, 1.0f), ef.resiste05x);
-            dibujarFilaTipos("x0.25:", ImVec4(0.24f, 0.81f, 0.95f, 1.0f), ef.resiste025x);
-            dibujarFilaTipos("x0:",    ImVec4(0.65f, 0.70f, 0.78f, 1.0f), ef.inmune0x);
-
-            ImGui::Separator();
-
-            // IVs REALES (0 - 31)
-            ImGui::TextDisabled("IVs REALES DEL ENEMIGO (0 - 31)");
-            static constexpr const char* STATS[6] = {"PS", "Ataque", "Defensa", "At.Esp", "Def.Esp", "Veloc."};
-            for (int i = 0; i < 6; ++i) {
-                int iv = vivo.ivs[i];
-                ImGui::Text("%-7s", STATS[i]);
-                ImGui::SameLine(72.0f);
-
-                char ivBuf[16];
-                std::snprintf(ivBuf, sizeof(ivBuf), "%d/31", iv);
-                ImGui::PushStyleColor(ImGuiCol_PlotHistogram, colorIV(iv));
-                ImGui::ProgressBar(static_cast<float>(iv) / 31.0f, ImVec2(125.0f, 14.0f), ivBuf);
-                ImGui::PopStyleColor();
-
+            if (modoMenu) {
+                ImGui::Spacing();
+                if (ImGui::SmallButton(g_temaPurpura ? "Tema: Purpura" : "Tema: Escarlata")) {
+                    g_temaPurpura = !g_temaPurpura;
+                }
                 ImGui::SameLine();
-                ImGui::TextColored(colorIV(iv), "%s", etiquetaIV(iv));
+                ImGui::TextDisabled("Y: Mover | ZL+R: Fijar");
             }
+        }
+    }
+    ImGui::End();
+    ImGui::PopStyleColor(4);
+}
 
-            ImGui::Separator();
-
-            // Veredicto del Juez
-            VeredictoJuez juez = evaluarJuez(vivo.ivs);
-            ImVec4 colJuez = juez.esPerfecto
-                ? ImVec4(1.00f, 0.84f, 0.16f, 1.0f)
-                : ImVec4(0.84f, 0.88f, 0.96f, 1.0f);
-            ImGui::TextColored(colJuez, "%s", juez.titulo);
-            ImGui::TextDisabled("Perfectos: %d/6  |  Total IVs: %d/186", juez.perfectos, juez.total);
-        });
+void setup_ui() {
+    // Render automatico en combate (root_element.h arranca con showing = true, sin pulsar ZL+R)
+    ROOT.FunctionElement([]() {
+        dibujarTarjetaHUD();
     });
 }
 #endif

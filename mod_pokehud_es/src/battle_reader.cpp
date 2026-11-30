@@ -18,6 +18,7 @@ namespace pokehud {
 
 static DatosEnemigoVivo g_vivo;
 static btl::BattleUnit* g_enemyUnit = nullptr;
+static int g_framesZeroHp = 0;
 
 static constexpr int RECENT_COREPARAM_MAX = 64;
 static uintptr_t g_recentCoreParams[RECENT_COREPARAM_MAX] = {};
@@ -190,12 +191,16 @@ static bool intentarDecodificarPK9(const uint8_t* corePtr, const uint8_t* calcPt
     uint32_t tidSid = readU32(blockA + 0x04);
     uint32_t pid    = readU32(blockA + 0x14); // offset 0x1C en PK9
     int nature      = static_cast<int>(blockA[0x18]); // offset 0x20 en PK9
+    int teraOrig    = static_cast<int>(blockB[0x3C]); // offset 0x94 en PK9
+    int teraOver    = static_cast<int>(blockB[0x3D]); // offset 0x95 en PK9
+    int teraTipo    = (teraOver >= 0 && teraOver < 18) ? teraOver : ((teraOrig >= 0 && teraOrig < 18) ? teraOrig : -1);
 
     const auto& esp = obtenerEspecie(monsNo);
-    g_vivo.monsNo = monsNo;
-    g_vivo.tipo1  = esp.tipo1;
-    g_vivo.tipo2  = esp.tipo2;
-    g_vivo.nivel  = level;
+    g_vivo.monsNo   = monsNo;
+    g_vivo.tipo1    = esp.tipo1;
+    g_vivo.tipo2    = esp.tipo2;
+    g_vivo.teraTipo = teraTipo;
+    g_vivo.nivel    = level;
     if (maxHp > 0) g_vivo.hpMax = maxHp;
 
     // Orden HUD: PS, Atk, Def, SpA, SpD, Vel
@@ -282,7 +287,9 @@ static void buscarYLeerEnemigo(btl::BattleUnit* unit, void* setupParam) {
     short hpCur = fields.hp;
 
     g_enemyUnit = unit;
+    g_framesZeroHp = 0;
     g_vivo.detectado = true;
+    g_vivo.enCombate = true;
     g_vivo.hpMax = hpMax > 0 ? hpMax : 1;
     g_vivo.hpActual = hpCur >= 0 ? hpCur : 0;
     g_vivo.coreParamEncontrado = false;
@@ -315,12 +322,24 @@ void refrescarVidaEnVivo() {
     if (!g_enemyUnit) return;
     if (!isReadable(reinterpret_cast<uintptr_t>(g_enemyUnit), 0x60)) {
         g_enemyUnit = nullptr;
+        g_vivo.enCombate = false;
         return;
     }
     auto& f = g_enemyUnit->impl()->fields;
     if (f.hpMax > 0 && f.hpMax <= 9999 && f.hp >= 0 && f.hp <= f.hpMax) {
         g_vivo.hpMax = f.hpMax;
         g_vivo.hpActual = f.hp;
+        if (f.hp == 0) {
+            g_framesZeroHp++;
+            if (g_framesZeroHp > 180) {
+                g_vivo.enCombate = false;
+            }
+        } else {
+            g_framesZeroHp = 0;
+        }
+    } else {
+        g_enemyUnit = nullptr;
+        g_vivo.enCombate = false;
     }
 }
 
