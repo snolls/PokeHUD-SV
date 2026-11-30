@@ -261,23 +261,105 @@ static void dibujarTarjetaHUD() {
 
                 ImGui::Spacing();
 
-                // 5. Banner veredicto final (pildora limpia)
+                // 5. Comparativa contra tus Cajas + Equipo (Capturar o No)
+                const auto& comp = vivo.comp;
+                bool recomendarCapturar = vivo.shiny || juez.esPerfecto;
+                const char* consejoTxt = juez.titulo;
+                ImVec4 consejoBg = juez.esPerfecto
+                    ? ImVec4(0.98f, 0.80f, 0.18f, 0.22f)
+                    : ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
+                ImVec4 consejoTx = juez.esPerfecto
+                    ? ImVec4(0.98f, 0.84f, 0.22f, 1.0f)
+                    : ImVec4(0.80f, 0.86f, 0.96f, 1.0f);
+
+                char consejoBuf[72];
+                if (comp.escaneado) {
+                    ImGui::Separator();
+                    ImGui::TextDisabled("TU COLECCION (%d Pokemon)", comp.totalPropios);
+
+                    // A) Misma especie
+                    if (!comp.tengoEspecie) {
+                        ImGui::TextColored(ImVec4(0.24f, 0.90f, 0.65f, 1.0f), "Especie: NUEVO (no lo tienes)");
+                        recomendarCapturar = true;
+                        std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR - Nuevo en tu Pokedex!");
+                        consejoTxt = consejoBuf;
+                        consejoBg = ImVec4(0.16f, 0.84f, 0.56f, 0.22f);
+                        consejoTx = ImVec4(0.32f, 0.96f, 0.70f, 1.0f);
+                    } else {
+                        int mioPct = (comp.mejorEspecieIvTotal * 100) / 186;
+                        int diff = juez.total - comp.mejorEspecieIvTotal;
+                        if (diff > 0) {
+                            ImGui::TextColored(ImVec4(0.98f, 0.82f, 0.18f, 1.0f),
+                                               "Ya tienes x%d (tuyo %d%%) -> ESTE +%d IV!",
+                                               comp.cantidadEspecie, mioPct, diff);
+                            recomendarCapturar = true;
+                            std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR - Mejora al tuyo (+%d IVs)", diff);
+                            consejoTxt = consejoBuf;
+                            consejoBg = ImVec4(0.98f, 0.80f, 0.18f, 0.22f);
+                            consejoTx = ImVec4(0.98f, 0.86f, 0.24f, 1.0f);
+                        } else {
+                            ImGui::TextDisabled("Ya tienes x%d (mejor tuyo: %d%% vs %d%%)",
+                                                comp.cantidadEspecie, mioPct, pct);
+                            if (!juez.esPerfecto && !vivo.shiny) {
+                                std::snprintf(consejoBuf, sizeof(consejoBuf), "OMITIR - Ya tienes uno mejor (%d%%)", mioPct);
+                                consejoTxt = consejoBuf;
+                                consejoBg = ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
+                                consejoTx = ImVec4(0.72f, 0.78f, 0.88f, 1.0f);
+                            }
+                        }
+                    }
+
+                    // B) Comparativa mismo tipo
+                    const char* nomTipo = (vivo.tipo1 >= 0 && vivo.tipo1 < 18) ? TIPOS_ES[vivo.tipo1].nombre : "tipo";
+                    if (!comp.tengoMismoTipo) {
+                        ImGui::TextColored(ImVec4(0.38f, 0.82f, 1.0f, 1.0f),
+                                           "Tipo %s: No tienes ninguno aun!", nomTipo);
+                        if (!recomendarCapturar) {
+                            std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR - Primer tipo %s", nomTipo);
+                            consejoTxt = consejoBuf;
+                            consejoBg = ImVec4(0.24f, 0.72f, 0.98f, 0.22f);
+                            consejoTx = ImVec4(0.45f, 0.85f, 1.00f, 1.0f);
+                        }
+                    } else {
+                        const auto& mejorEsp = obtenerEspecie(comp.mejorTipoMonsNo);
+                        int tipoPct = (comp.mejorTipoIvTotal * 100) / 186;
+                        if (juez.total > comp.mejorTipoIvTotal) {
+                            ImGui::TextColored(ImVec4(0.28f, 0.90f, 0.56f, 1.0f),
+                                               "Mejor IV que tu %s (%s %d%%)!",
+                                               nomTipo, mejorEsp.nombre, tipoPct);
+                            if (!recomendarCapturar) {
+                                std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR - Mejor IV en tipo %s!", nomTipo);
+                                consejoTxt = consejoBuf;
+                                consejoBg = ImVec4(0.18f, 0.82f, 0.48f, 0.22f);
+                                consejoTx = ImVec4(0.34f, 0.95f, 0.62f, 1.0f);
+                            }
+                        } else {
+                            ImGui::TextDisabled("Tu mejor %s: %s (%d%%)",
+                                                nomTipo, mejorEsp.nombre, tipoPct);
+                        }
+                    }
+
+                    if (vivo.shiny) {
+                        std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR YA! - POKEMON SHINY!");
+                        consejoTxt = consejoBuf;
+                        consejoBg = ImVec4(0.98f, 0.80f, 0.18f, 0.28f);
+                        consejoTx = ImVec4(1.00f, 0.88f, 0.24f, 1.0f);
+                    }
+                }
+
+                ImGui::Spacing();
+
+                // 6. Banner veredicto final (pildora limpia)
                 ImVec2 bp = ImGui::GetCursorScreenPos();
                 float bw = ImGui::GetWindowWidth() - 28.0f;
                 float bh = 22.0f;
-                ImVec4 bgBanner = juez.esPerfecto
-                    ? ImVec4(0.98f, 0.80f, 0.18f, 0.20f)
-                    : ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
-                ImVec4 txBanner = juez.esPerfecto
-                    ? ImVec4(0.98f, 0.84f, 0.22f, 1.0f)
-                    : ImVec4(0.78f, 0.84f, 0.94f, 1.0f);
 
-                dl->AddRectFilled(bp, ImVec2(bp.x + bw, bp.y + bh), toU32(bgBanner), 6.0f);
-                ImVec2 vtSz = ImGui::CalcTextSize(juez.titulo);
+                dl->AddRectFilled(bp, ImVec2(bp.x + bw, bp.y + bh), toU32(consejoBg), 6.0f);
+                ImVec2 vtSz = ImGui::CalcTextSize(consejoTxt);
                 dl->AddText(
                     ImVec2(bp.x + (bw - vtSz.x) * 0.5f, bp.y + (bh - vtSz.y) * 0.5f),
-                    toU32(txBanner),
-                    juez.titulo
+                    toU32(consejoTx),
+                    consejoTxt
                 );
                 ImGui::Dummy(ImVec2(bw, bh));
             }

@@ -3,6 +3,23 @@
 
 namespace pokehud {
 
+struct ComparativaColeccion {
+    bool escaneado = false;
+    int totalPropios = 0;
+
+    // Misma especie
+    bool tengoEspecie = false;
+    int cantidadEspecie = 0;
+    int mejorEspecieIvTotal = -1;
+    int mejorEspeciePerf31 = 0;
+
+    // Mismo tipo principal (tipo1 del salvaje)
+    bool tengoMismoTipo = false;
+    int mejorTipoMonsNo = 0;
+    int mejorTipoIvTotal = -1;
+    int mejorTipoPerf31 = 0;
+};
+
 struct DatosEnemigoVivo {
     bool detectado = false;
     bool enCombate = false;
@@ -19,6 +36,7 @@ struct DatosEnemigoVivo {
     bool shiny = false;
     bool coreParamEncontrado = false;
     int combatesDetectados = 0;
+    ComparativaColeccion comp;
 };
 
 DatosEnemigoVivo& obtenerEnemigoVivo();

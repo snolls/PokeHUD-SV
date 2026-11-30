@@ -5,9 +5,11 @@
 #include <util/common_utils.h>
 #include <externals/util.h>
 #include <externals/btl/BattleUnit.h>
+#include <externals/btl/MainModule.h>
 #include <externals/pml/pokepara/InitialSpec.h>
 #include <externals/pml/pokepara/CoreParam.h>
 #include <hk/hook/Trampoline.h>
+#include <hk/ro/RoUtil.h>
 #include <hk/svc/api.h>
 #include <hk/svc/types.h>
 #include <logger/logger.h>
@@ -279,6 +281,191 @@ static bool escanearBloquePunteros(uintptr_t base, size_t startOff, size_t endOf
     return false;
 }
 
+// Decodificador ligero de PK9 (solo especie + suma IVs + cantidad 31) para escanear cajas/equipo en <1ms
+struct ResumenPK9 {
+    int monsNo = 0;
+    int ivTotal = 0;
+    int perf31 = 0;
+};
+
+static bool decodificarPK9Ligero(const uint8_t* corePtr, ResumenPK9& out) {
+    uint8_t decCore[0x148];
+    std::memcpy(decCore, corePtr, sizeof(decCore));
+
+    uint32_t ec       = readU32(decCore + 0x00);
+    uint16_t sanity   = readU16(decCore + 0x04);
+    uint16_t checksum = readU16(decCore + 0x06);
+
+    if (ec == 0 || (sanity & 0xFFF8u) != 0) return false;
+
+    if (calcChecksum16(decCore + 0x08, 0x140) != checksum) {
+        cryptRange(decCore + 0x08, 0x140, ec);
+        if (calcChecksum16(decCore + 0x08, 0x140) != checksum) return false;
+    }
+
+    uint32_t sv = (ec >> 13) & 31u;
+    const uint8_t* blockA = decCore + 0x08 + (BLOCK_POS[sv][0] * 0x50);
+    const uint8_t* blockB = decCore + 0x08 + (BLOCK_POS[sv][1] * 0x50);
+
+    uint16_t speciesInternal = readU16(blockA + 0x00);
+    int monsNo = internalToNational9(speciesInternal);
+    if (monsNo < 1 || monsNo > MAX_MONSNO) return false;
+
+    uint32_t iv32 = readU32(blockB + 0x34);
+    if ((iv32 >> 30) & 1u) return false; // ignorar huevos
+
+    int total = 0;
+    int perf = 0;
+    for (int i = 0; i < 6; ++i) {
+        int v = static_cast<int>((iv32 >> (i * 5)) & 0x1Fu);
+        total += v;
+        if (v == 31) ++perf;
+    }
+
+    out.monsNo  = monsNo;
+    out.ivTotal = total;
+    out.perf31  = perf;
+    return true;
+}
+
+static bool extraerResumenDesdeCoreParam(uintptr_t cand, ResumenPK9& out) {
+    if (!isReadable(cand, 0x80)) return false;
+
+    // CoreParam* (+0x70 -> Accessor* -> coreData)
+    auto* coreInst = reinterpret_cast<pml::pokepara::CoreParam::instance*>(cand);
+    uintptr_t accAddr = reinterpret_cast<uintptr_t>(coreInst->fields.m_accessor);
+    if (isReadable(accAddr, sizeof(pml::pokepara::Accessor))) {
+        auto* acc = reinterpret_cast<pml::pokepara::Accessor*>(accAddr);
+        uintptr_t cAddr = reinterpret_cast<uintptr_t>(acc->coreData);
+        if (isReadable(cAddr, 0x148) && decodificarPK9Ligero(reinterpret_cast<const uint8_t*>(cAddr), out)) {
+            return true;
+        }
+    }
+
+    // PK9 directo
+    if (isReadable(cand, 0x148) && decodificarPK9Ligero(reinterpret_cast<const uint8_t*>(cand), out)) {
+        return true;
+    }
+    return false;
+}
+
+static void registrarPropio(const ResumenPK9& r, int enemyMons, int enemyTipo1, int enemyTipo2) {
+    auto& c = g_vivo.comp;
+    c.totalPropios++;
+
+    if (r.monsNo == enemyMons) {
+        c.tengoEspecie = true;
+        c.cantidadEspecie++;
+        if (r.ivTotal > c.mejorEspecieIvTotal) {
+            c.mejorEspecieIvTotal = r.ivTotal;
+            c.mejorEspeciePerf31  = r.perf31;
+        }
+    }
+
+    const auto& esp = obtenerEspecie(r.monsNo);
+    bool comparteTipo = (enemyTipo1 >= 0 && (esp.tipo1 == enemyTipo1 || esp.tipo2 == enemyTipo1));
+    if (!comparteTipo && enemyTipo2 >= 0 && enemyTipo2 != enemyTipo1) {
+        comparteTipo = (esp.tipo1 == enemyTipo2 || esp.tipo2 == enemyTipo2);
+    }
+
+    if (comparteTipo) {
+        c.tengoMismoTipo = true;
+        if (r.ivTotal > c.mejorTipoIvTotal) {
+            c.mejorTipoMonsNo  = r.monsNo;
+            c.mejorTipoIvTotal = r.ivTotal;
+            c.mejorTipoPerf31  = r.perf31;
+        }
+    }
+}
+
+static uintptr_t resolverInicioCajasSV() {
+    // PokeDataOffsetsSV v4.0.0: [0x47350d8, 0xD8, 0x8, 0xB8, 0x30, 0x9D0, 0x0]
+    auto* mainMod = hk::ro::getMainModule();
+    if (!mainMod) return 0;
+
+    uintptr_t addr = mainMod->range().start() + 0x47350D8ull;
+    static constexpr uintptr_t CHAIN[] = { 0xD8, 0x8, 0xB8, 0x30, 0x9D0 };
+
+    if (!isReadable(addr, 8)) return 0;
+    addr = *reinterpret_cast<uintptr_t*>(addr);
+
+    for (uintptr_t off : CHAIN) {
+        if (!isReadable(addr + off, 8)) return 0;
+        addr = *reinterpret_cast<uintptr_t*>(addr + off);
+    }
+
+    // Comprobar si addr ya apunta a los slots PK9 o si requiere un ultimo deref (offset 0x0)
+    if (isReadable(addr, 0x158 * 30)) {
+        ResumenPK9 test;
+        for (int s = 0; s < 30; ++s) {
+            if (decodificarPK9Ligero(reinterpret_cast<const uint8_t*>(addr + s * 0x158), test)) {
+                return addr;
+            }
+        }
+    }
+    if (isReadable(addr, 8)) {
+        uintptr_t deref = *reinterpret_cast<uintptr_t*>(addr);
+        if (isReadable(deref, 0x158 * 30)) {
+            return deref;
+        }
+    }
+    return isReadable(addr, 0x158) ? addr : 0;
+}
+
+static void compararContraColeccion(btl::BattleUnit* enemyUnit) {
+    g_vivo.comp = ComparativaColeccion{};
+    if (!g_vivo.coreParamEncontrado || g_vivo.monsNo < 1) return;
+
+    int eMons = g_vivo.monsNo;
+    int eT1   = g_vivo.tipo1;
+    int eT2   = g_vivo.tipo2;
+
+    // 1. Escanear las 32 Cajas (32 * 30 = 960 slots x 0x158 bytes)
+    uintptr_t boxBase = resolverInicioCajasSV();
+    if (boxBase != 0) {
+        g_vivo.comp.escaneado = true;
+        constexpr int TOTAL_SLOTS = 32 * 30;
+        for (int s = 0; s < TOTAL_SLOTS; ++s) {
+            uintptr_t slotAddr = boxBase + static_cast<uintptr_t>(s) * 0x158ull;
+            if (!isReadable(slotAddr, 0x148)) break;
+            ResumenPK9 r;
+            if (decodificarPK9Ligero(reinterpret_cast<const uint8_t*>(slotAddr), r)) {
+                registrarPropio(r, eMons, eT1, eT2);
+            }
+        }
+    }
+
+    // 2. Escanear tu Equipo actual en combate (mainModule->battleEnv->pokecon->party[0])
+    if (isReadable(reinterpret_cast<uintptr_t>(enemyUnit), 0x710)) {
+        auto* mm = enemyUnit->impl()->fields.mainModule;
+        if (isReadable(reinterpret_cast<uintptr_t>(mm), sizeof(btl::MainModule))) {
+            auto* env = mm->battleEnv;
+            if (isReadable(reinterpret_cast<uintptr_t>(env), sizeof(btl::BattleEnv))) {
+                auto* pokecon = env->pokecon;
+                if (isReadable(reinterpret_cast<uintptr_t>(pokecon), sizeof(btl::POKECON))) {
+                    auto& myParty = pokecon->party[0];
+                    int cnt = myParty.memberCount <= 6 ? myParty.memberCount : 6;
+                    for (int i = 0; i < cnt; ++i) {
+                        auto* allyUnit = myParty.members[i];
+                        if (!isReadable(reinterpret_cast<uintptr_t>(allyUnit), 0x100)) continue;
+                        uintptr_t uBase = reinterpret_cast<uintptr_t>(allyUnit);
+                        for (size_t off = 0x08; off < 0x100; off += 8) {
+                            if (!isReadable(uBase + off, 8)) break;
+                            uintptr_t p = *reinterpret_cast<uintptr_t*>(uBase + off);
+                            ResumenPK9 r;
+                            if (extraerResumenDesdeCoreParam(p, r)) {
+                                g_vivo.comp.escaneado = true;
+                                registrarPropio(r, eMons, eT1, eT2);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 static void buscarYLeerEnemigo(btl::BattleUnit* unit, void* setupParam) {
     if (!isReadable(reinterpret_cast<uintptr_t>(unit), 0x60)) return;
 
@@ -293,17 +480,20 @@ static void buscarYLeerEnemigo(btl::BattleUnit* unit, void* setupParam) {
     g_vivo.hpMax = hpMax > 0 ? hpMax : 1;
     g_vivo.hpActual = hpCur >= 0 ? hpCur : 0;
     g_vivo.coreParamEncontrado = false;
+    g_vivo.comp = ComparativaColeccion{};
     g_vivo.combatesDetectados++;
 
     // 1. Escanear BattleUnit completo (0x08..0x780)
     if (escanearBloquePunteros(reinterpret_cast<uintptr_t>(unit), 0x08, 0x780, hpMax)) {
         g_vivo.hpActual = hpCur;
+        compararContraColeccion(unit);
         return;
     }
 
     // 2. Escanear setupParam (0x00..0x120)
     if (escanearBloquePunteros(reinterpret_cast<uintptr_t>(setupParam), 0x00, 0x120, hpMax)) {
         g_vivo.hpActual = hpCur;
+        compararContraColeccion(unit);
         return;
     }
 
@@ -313,6 +503,7 @@ static void buscarYLeerEnemigo(btl::BattleUnit* unit, void* setupParam) {
         uintptr_t cp = g_recentCoreParams[idx];
         if (cp != 0 && intentarLeerCoreParam(cp, hpMax)) {
             g_vivo.hpActual = hpCur;
+            compararContraColeccion(unit);
             return;
         }
     }
