@@ -5,6 +5,7 @@
 #include <util/common_utils.h>
 #include <externals/util.h>
 #include <externals/btl/BattleUnit.h>
+#include <externals/pml/pokepara/InitialSpec.h>
 #include <externals/pml/pokepara/CoreParam.h>
 #include <hk/hook/Trampoline.h>
 #include <hk/svc/api.h>
