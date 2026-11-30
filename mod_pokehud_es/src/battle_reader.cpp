@@ -18,8 +18,17 @@
 
 namespace pokehud {
 
+struct ResumenPK9 {
+    uint32_t ec = 0;
+    int monsNo = 0;
+    int ivTotal = 0;
+    int perf31 = 0;
+};
+
 struct SlotEnemigo {
     btl::BattleUnit* unit = nullptr;
+    btl::BattleUnit* unitAlt = nullptr;
+    uint32_t ec = 0;
     DatosEnemigoVivo datos{};
     bool valido = false;
 };
@@ -30,9 +39,13 @@ static btl::MainModule* g_lastMainModule = nullptr;
 static btl::BattleEnv* g_lastBattleEnv = nullptr;
 static uint32_t g_playerTidSid = 0;
 static uint32_t g_lastDecodedTidSid = 0;
+static uint32_t g_lastDecodedEc = 0;
+static bool g_lastDecodedHasOt = false;
 static bool g_vistoEnemigoEnCombate = false;
 static SlotEnemigo g_enemyTeam[6] = {};
 static int g_enemyTeamCount = 0;
+static ResumenPK9 g_allyTeam[6] = {};
+static int g_allyTeamCount = 0;
 static int g_activeSlot = 0;
 static int g_framesZeroHp = 0;
 
@@ -168,6 +181,7 @@ static bool intentarDecodificarPK9(const uint8_t* corePtr, const uint8_t* calcPt
     uint32_t sv = (ec >> 13) & 31u;
     const uint8_t* blockA = decCore + 0x08 + (BLOCK_POS[sv][0] * 0x50);
     const uint8_t* blockB = decCore + 0x08 + (BLOCK_POS[sv][1] * 0x50);
+    const uint8_t* blockD = decCore + 0x08 + (BLOCK_POS[sv][3] * 0x50);
 
     uint16_t speciesInternal = readU16(blockA + 0x00);
     int monsNo = internalToNational9(speciesInternal);
@@ -238,6 +252,8 @@ static bool intentarDecodificarPK9(const uint8_t* corePtr, const uint8_t* calcPt
 
     g_vivo.naturaleza = nature;
     g_lastDecodedTidSid = tidSid;
+    g_lastDecodedEc = ec;
+    g_lastDecodedHasOt = (readU16(blockD + 0x00) != 0);
     uint32_t tx = (tidSid >> 16) ^ (tidSid & 0xFFFFu);
     uint32_t px = (pid >> 16) ^ (pid & 0xFFFFu);
     g_vivo.shiny = ((tx ^ px) < 16u);
@@ -297,12 +313,6 @@ static bool escanearBloquePunteros(uintptr_t base, size_t startOff, size_t endOf
 }
 
 // Decodificador ligero de PK9 (solo especie + suma IVs + cantidad 31) para escanear cajas/equipo en <1ms
-struct ResumenPK9 {
-    int monsNo = 0;
-    int ivTotal = 0;
-    int perf31 = 0;
-};
-
 static bool decodificarPK9Ligero(const uint8_t* corePtr, ResumenPK9& out) {
     uint8_t decCore[0x148];
     std::memcpy(decCore, corePtr, sizeof(decCore));
@@ -337,6 +347,7 @@ static bool decodificarPK9Ligero(const uint8_t* corePtr, ResumenPK9& out) {
         if (v == 31) ++perf;
     }
 
+    out.ec      = ec;
     out.monsNo  = monsNo;
     out.ivTotal = total;
     out.perf31  = perf;
@@ -449,8 +460,22 @@ static void registrarPropio(const ResumenPK9& r, int enemyMons, int enemyTipo1, 
     }
 }
 
-static uintptr_t resolverInicioCajasSV() {
+static uintptr_t validarBloqueCajas(uintptr_t base, size_t stride) {
+    if (!isReadable(base, stride * 30)) return 0;
+    ResumenPK9 test;
+    for (int s = 0; s < 90; ++s) {
+        uintptr_t p = base + static_cast<uintptr_t>(s) * stride;
+        if (!isReadable(p, 0x148)) break;
+        if (decodificarPK9Ligero(reinterpret_cast<const uint8_t*>(p), test)) {
+            return base;
+        }
+    }
+    return 0;
+}
+
+static uintptr_t resolverInicioCajasSV(size_t& outStride) {
     // PokeDataOffsetsSV v4.0.0: [0x47350d8, 0xD8, 0x8, 0xB8, 0x30, 0x9D0, 0x0]
+    outStride = 0x158;
     auto* mainMod = hk::ro::getMainModule();
     if (!mainMod) return 0;
 
@@ -465,21 +490,14 @@ static uintptr_t resolverInicioCajasSV() {
         addr = *reinterpret_cast<uintptr_t*>(addr + off);
     }
 
-    // Comprobar si addr ya apunta a los slots PK9 o si requiere un ultimo deref (offset 0x0)
-    if (isReadable(addr, 0x158 * 30)) {
-        ResumenPK9 test;
-        for (int s = 0; s < 30; ++s) {
-            if (decodificarPK9Ligero(reinterpret_cast<const uint8_t*>(addr + s * 0x158), test)) {
-                return addr;
-            }
-        }
-    }
+    // Probar addr directo y *addr (offset 0x0) con stride 0x158 (SV RAM) y fallback 0x148
+    if (validarBloqueCajas(addr, 0x158)) { outStride = 0x158; return addr; }
     if (isReadable(addr, 8)) {
         uintptr_t deref = *reinterpret_cast<uintptr_t*>(addr);
-        if (isReadable(deref, 0x158 * 30)) {
-            return deref;
-        }
+        if (validarBloqueCajas(deref, 0x158)) { outStride = 0x158; return deref; }
+        if (validarBloqueCajas(deref, 0x148)) { outStride = 0x148; return deref; }
     }
+    if (validarBloqueCajas(addr, 0x148)) { outStride = 0x148; return addr; }
     return isReadable(addr, 0x158) ? addr : 0;
 }
 
@@ -491,22 +509,43 @@ static void compararContraColeccion(btl::BattleUnit* enemyUnit) {
     int eT1   = g_vivo.tipo1;
     int eT2   = g_vivo.tipo2;
 
-    // 1. Escanear las 32 Cajas (32 * 30 = 960 slots x 0x158 bytes)
-    uintptr_t boxBase = resolverInicioCajasSV();
+    uint32_t vistosEc[1024];
+    int vistosCnt = 0;
+    auto agregarSiNuevo = [&](const ResumenPK9& r) {
+        if (r.ec != 0) {
+            for (int k = 0; k < vistosCnt; ++k) {
+                if (vistosEc[k] == r.ec) return;
+            }
+            if (vistosCnt < 1024) vistosEc[vistosCnt++] = r.ec;
+        }
+        g_vivo.comp.escaneado = true;
+        registrarPropio(r, eMons, eT1, eT2);
+    };
+
+    // 1. Escanear las 32 Cajas (32 * 30 = 960 slots)
+    size_t stride = 0x158;
+    uintptr_t boxBase = resolverInicioCajasSV(stride);
     if (boxBase != 0) {
         g_vivo.comp.escaneado = true;
         constexpr int TOTAL_SLOTS = 32 * 30;
         for (int s = 0; s < TOTAL_SLOTS; ++s) {
-            uintptr_t slotAddr = boxBase + static_cast<uintptr_t>(s) * 0x158ull;
+            uintptr_t slotAddr = boxBase + static_cast<uintptr_t>(s) * stride;
             if (!isReadable(slotAddr, 0x148)) break;
             ResumenPK9 r;
             if (decodificarPK9Ligero(reinterpret_cast<const uint8_t*>(slotAddr), r)) {
-                registrarPropio(r, eMons, eT1, eT2);
+                agregarSiNuevo(r);
             }
         }
     }
 
-    // 2. Escanear tu Equipo actual en combate (mainModule->battleEnv->pokecon->party[myClient])
+    // 2. Escanear tu Equipo capturado durante Setup (100% garantizado incluso antes de poblar pokecon)
+    for (int i = 0; i < g_allyTeamCount; ++i) {
+        if (g_allyTeam[i].monsNo >= 1) {
+            agregarSiNuevo(g_allyTeam[i]);
+        }
+    }
+
+    // 3. Escanear tambien pokecon->party[myClient] por si falto alguno
     if (isReadable(reinterpret_cast<uintptr_t>(enemyUnit), 0x710)) {
         uint8_t myClient = obtenerMyClientID(enemyUnit);
         auto* mm = enemyUnit->impl()->fields.mainModule;
@@ -521,8 +560,7 @@ static void compararContraColeccion(btl::BattleUnit* enemyUnit) {
                         auto* allyUnit = myParty.members[i];
                         ResumenPK9 r;
                         if (escanearResumenUnidad(allyUnit, r)) {
-                            g_vivo.comp.escaneado = true;
-                            registrarPropio(r, eMons, eT1, eT2);
+                            agregarSiNuevo(r);
                         }
                     }
                 }
@@ -538,6 +576,7 @@ static void activarSlotEnemigo(int slot) {
     g_vivo = g_enemyTeam[slot].datos;
     g_vivo.slotActivo = slot;
     g_vivo.totalEnemigos = g_enemyTeamCount > 0 ? g_enemyTeamCount : 1;
+    g_vivo.esEntrenador = g_enemyTeam[slot].datos.esEntrenador || (g_enemyTeamCount > 1);
     g_vivo.enCombate = true;
     g_framesZeroHp = 0;
 
@@ -553,8 +592,10 @@ static void activarSlotEnemigo(int slot) {
 static void resetearEquipoEnemigo() {
     for (int i = 0; i < 6; ++i) {
         g_enemyTeam[i] = SlotEnemigo{};
+        g_allyTeam[i] = ResumenPK9{};
     }
     g_enemyTeamCount = 0;
+    g_allyTeamCount = 0;
     g_activeSlot = 0;
     g_enemyUnit = nullptr;
     g_vistoEnemigoEnCombate = false;
@@ -595,16 +636,36 @@ static bool esUnidadAliada(btl::BattleUnit* unit) {
     return (pokeId / 6) == myClient;
 }
 
-static void capturarTidDelJugador(btl::BattleUnit* allyUnit, void* setupParam) {
-    if (g_playerTidSid != 0) return;
+static void registrarAliadoDelJugador(btl::BattleUnit* allyUnit, void* setupParam) {
     if (!isReadable(reinterpret_cast<uintptr_t>(allyUnit), 0x60)) return;
     short hpMax = allyUnit->impl()->fields.hpMax;
+    if (hpMax <= 0) return;
+
     DatosEnemigoVivo backup = g_vivo;
     g_lastDecodedTidSid = 0;
+    g_lastDecodedEc = 0;
     if (escanearBloquePunteros(reinterpret_cast<uintptr_t>(allyUnit), 0x08, 0x780, hpMax) ||
         escanearBloquePunteros(reinterpret_cast<uintptr_t>(setupParam), 0x00, 0x120, hpMax)) {
-        if (g_lastDecodedTidSid != 0) {
+        if (g_playerTidSid == 0 && g_lastDecodedTidSid != 0) {
             g_playerTidSid = g_lastDecodedTidSid;
+        }
+        if (g_lastDecodedEc != 0 && g_vivo.monsNo >= 1) {
+            bool dup = false;
+            for (int i = 0; i < g_allyTeamCount; ++i) {
+                if (g_allyTeam[i].ec == g_lastDecodedEc) { dup = true; break; }
+            }
+            if (!dup && g_allyTeamCount < 6) {
+                int tot = 0, p31 = 0;
+                for (int k = 0; k < 6; ++k) {
+                    tot += g_vivo.ivs[k];
+                    if (g_vivo.ivs[k] == 31) ++p31;
+                }
+                g_allyTeam[g_allyTeamCount].ec      = g_lastDecodedEc;
+                g_allyTeam[g_allyTeamCount].monsNo  = g_vivo.monsNo;
+                g_allyTeam[g_allyTeamCount].ivTotal = tot;
+                g_allyTeam[g_allyTeamCount].perf31  = p31;
+                g_allyTeamCount++;
+            }
         }
     }
     g_vivo = backup;
@@ -624,12 +685,12 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
 
     // Si es un Pokemon de TU equipo:
     // - Si ya habiamos visto enemigos antes, significa que empezo combate nuevo reutilizando misma RAM -> reset!
-    // - Aprendemos tu TID/SID y NO lo mostramos como enemigo.
+    // - Registramos su EC/IVs/TID para comparativa y filtro anti-aliados.
     if (esUnidadAliada(unit)) {
         if (g_vistoEnemigoEnCombate) {
             resetearEquipoEnemigo();
         }
-        capturarTidDelJugador(unit, setupParam);
+        registrarAliadoDelJugador(unit, setupParam);
         return;
     }
 
@@ -641,27 +702,20 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
     short hpMax = fields.hpMax;
     short hpCur = fields.hp;
 
-    // Evitar duplicados si Setup se llama 2 veces sobre la misma unidad
-    int existingSlot = -1;
-    for (int i = 0; i < g_enemyTeamCount; ++i) {
-        if (g_enemyTeam[i].valido && g_enemyTeam[i].unit == unit) {
-            existingSlot = i;
-            break;
-        }
-    }
-
-    int slot = (existingSlot >= 0) ? existingSlot : g_enemyTeamCount;
-    if (slot >= 6) return;
+    // Ignorar unidades dummy/vacias sin vida maxima valida
+    if (hpMax <= 0 || hpMax > 9999) return;
 
     DatosEnemigoVivo backup = g_vivo;
 
     g_vivo = DatosEnemigoVivo{};
     g_vivo.detectado = true;
     g_vivo.enCombate = true;
-    g_vivo.hpMax = hpMax > 0 ? hpMax : 1;
+    g_vivo.hpMax = hpMax;
     g_vivo.hpActual = hpCur >= 0 ? hpCur : 0;
-    g_vivo.combatesDetectados = backup.combatesDetectados + (slot == 0 ? 1 : 0);
+    g_vivo.combatesDetectados = backup.combatesDetectados + (g_enemyTeamCount == 0 ? 1 : 0);
     g_lastDecodedTidSid = 0;
+    g_lastDecodedEc = 0;
+    g_lastDecodedHasOt = false;
 
     bool leido = false;
     if (escanearBloquePunteros(reinterpret_cast<uintptr_t>(unit), 0x08, 0x780, hpMax)) {
@@ -679,23 +733,69 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
         }
     }
 
-    // Doble filtro anti-aliado: si el PK9 tiene el TID/SID del jugador, es un Pokemon tuyo -> ignorar!
-    if (leido && g_playerTidSid != 0 && g_lastDecodedTidSid == g_playerTidSid) {
+    // Descartar unidades sin PK9 valido (evita slots fantasma que convierten salvajes en 1/2!)
+    if (!leido || g_vivo.monsNo < 1) {
         g_vivo = backup;
         return;
     }
 
-    if (leido) {
-        g_vivo.hpActual = hpCur >= 0 ? hpCur : 0;
-        compararContraColeccion(unit);
+    // Filtro anti-aliado por TID/SID y por EC de tu equipo (incluye Pokemon intercambiados!)
+    if (g_playerTidSid != 0 && g_lastDecodedTidSid == g_playerTidSid) {
+        g_vivo = backup;
+        return;
+    }
+    if (g_lastDecodedEc != 0) {
+        for (int i = 0; i < g_allyTeamCount; ++i) {
+            if (g_allyTeam[i].ec == g_lastDecodedEc) {
+                g_vivo = backup;
+                return;
+            }
+        }
     }
 
+    // Deduplicar por puntero O por EC (BtlServer y BtlClient crean 2 BattleUnit* para el MISMO Pokemon salvaje!)
+    for (int i = 0; i < g_enemyTeamCount; ++i) {
+        if (!g_enemyTeam[i].valido) continue;
+        bool mismo = (g_enemyTeam[i].unit == unit)
+                  || (g_enemyTeam[i].unitAlt == unit)
+                  || (g_lastDecodedEc != 0 && g_enemyTeam[i].ec == g_lastDecodedEc);
+        if (mismo) {
+            if (g_enemyTeam[i].unit != unit) {
+                g_enemyTeam[i].unitAlt = unit;
+            }
+            g_vivo = backup;
+            return;
+        }
+    }
+
+    int slot = g_enemyTeamCount;
+    if (slot >= 6) {
+        g_vivo = backup;
+        return;
+    }
+
+    g_vivo.hpActual = hpCur >= 0 ? hpCur : 0;
+
+    // Diferenciar Salvaje vs Entrenador:
+    // - Salvaje: 1 solo enemigo, sin OT y TID/SID == 0
+    // - Entrenador: >1 enemigo distinto, o tiene OT / TID/SID de entrenador
+    bool esEntrenador = (slot > 0) || (g_lastDecodedTidSid != 0) || g_lastDecodedHasOt;
+    g_vivo.esEntrenador = esEntrenador;
+
+    compararContraColeccion(unit);
+
     g_vistoEnemigoEnCombate = true;
-    g_enemyTeam[slot].unit   = unit;
-    g_enemyTeam[slot].datos  = g_vivo;
-    g_enemyTeam[slot].valido = true;
-    if (slot + 1 > g_enemyTeamCount) {
-        g_enemyTeamCount = slot + 1;
+    g_enemyTeam[slot].unit    = unit;
+    g_enemyTeam[slot].unitAlt = nullptr;
+    g_enemyTeam[slot].ec      = g_lastDecodedEc;
+    g_enemyTeam[slot].datos   = g_vivo;
+    g_enemyTeam[slot].valido  = true;
+    g_enemyTeamCount = slot + 1;
+
+    if (g_enemyTeamCount > 1) {
+        for (int i = 0; i < g_enemyTeamCount; ++i) {
+            g_enemyTeam[i].datos.esEntrenador = true;
+        }
     }
 
     // Activar SIEMPRE el primer enemigo real (slot 0) que sale al campo
@@ -704,6 +804,7 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
     } else {
         g_vivo = backup;
         g_vivo.totalEnemigos = g_enemyTeamCount;
+        g_vivo.esEntrenador = true;
     }
 }
 
@@ -765,10 +866,11 @@ HkTrampoline<void, btl::BattleUnit*, short> BattleUnitHpMinusHook =
     hk::hook::trampoline([](btl::BattleUnit* self, short amount) {
         BattleUnitHpMinusHook.orig(self, amount);
         if (self != nullptr && !esUnidadAliada(self)) {
-            // Si golpeas a otro Pokemon del equipo rival (ej. hizo cambio manual), cambiar HUD a ese!
+            // Si golpeas a otro Pokemon del equipo rival (o a su BattleUnit espejo), sincronizar HUD!
             if (self != g_enemyUnit) {
                 for (int i = 0; i < g_enemyTeamCount; ++i) {
-                    if (g_enemyTeam[i].valido && g_enemyTeam[i].unit == self) {
+                    if (g_enemyTeam[i].valido &&
+                        (g_enemyTeam[i].unit == self || g_enemyTeam[i].unitAlt == self)) {
                         activarSlotEnemigo(i);
                         break;
                     }

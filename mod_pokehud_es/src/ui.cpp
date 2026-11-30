@@ -185,6 +185,13 @@ static void dibujarTarjetaHUD() {
                     dibujarPildoraTipo(vivo.teraTipo);
                 }
                 ImGui::TextDisabled("%s", nombreNaturalezaES(vivo.naturaleza));
+                const char* modoTag = vivo.esEntrenador ? "ENTRENADOR" : "SALVAJE";
+                ImVec4 modoCol = vivo.esEntrenador
+                    ? ImVec4(0.78f, 0.56f, 1.00f, 1.0f)
+                    : ImVec4(0.24f, 0.90f, 0.65f, 1.0f);
+                float tagW = ImGui::CalcTextSize(modoTag).x;
+                ImGui::SameLine(ImGui::GetWindowWidth() - tagW - 14.0f);
+                ImGui::TextColored(modoCol, "%s", modoTag);
             }
 
             ImGui::Spacing();
@@ -261,9 +268,9 @@ static void dibujarTarjetaHUD() {
 
                 ImGui::Spacing();
 
-                // 5. Comparativa contra tus Cajas + Equipo (solo si es salvaje; si es entrenador, mostrar equipo rival)
+                // 5. Comparativa contra tus Cajas + Equipo (salvaje) o equipo rival (entrenador)
                 const auto& comp = vivo.comp;
-                bool esEntrenador = (vivo.totalEnemigos > 1);
+                bool esEntrenador = vivo.esEntrenador;
                 bool recomendarCapturar = (!esEntrenador) && (vivo.shiny || juez.esPerfecto);
                 const char* consejoTxt = juez.titulo;
                 ImVec4 consejoBg = juez.esPerfecto
@@ -273,7 +280,7 @@ static void dibujarTarjetaHUD() {
                     ? ImVec4(0.98f, 0.84f, 0.22f, 1.0f)
                     : ImVec4(0.80f, 0.86f, 0.96f, 1.0f);
 
-                char consejoBuf[72];
+                char consejoBuf[80];
                 if (esEntrenador) {
                     std::snprintf(consejoBuf, sizeof(consejoBuf), "ENTRENADOR - Pokemon %d / %d",
                                   vivo.slotActivo + 1, vivo.totalEnemigos);
@@ -297,21 +304,31 @@ static void dibujarTarjetaHUD() {
                         int diff = juez.total - comp.mejorEspecieIvTotal;
                         if (diff > 0) {
                             ImGui::TextColored(ImVec4(0.98f, 0.82f, 0.18f, 1.0f),
-                                               "Ya tienes x%d (tuyo %d%%) -> ESTE +%d IV!",
+                                               "Tienes x%d (tuyo %d%%) -> MEJOR (+%d IV)!",
                                                comp.cantidadEspecie, mioPct, diff);
                             recomendarCapturar = true;
-                            std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR - Mejora al tuyo (+%d IVs)", diff);
+                            std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR - Mejor que el tuyo (+%d IV)", diff);
                             consejoTxt = consejoBuf;
                             consejoBg = ImVec4(0.98f, 0.80f, 0.18f, 0.22f);
                             consejoTx = ImVec4(0.98f, 0.86f, 0.24f, 1.0f);
-                        } else {
-                            ImGui::TextDisabled("Ya tienes x%d (mejor tuyo: %d%% vs %d%%)",
-                                                comp.cantidadEspecie, mioPct, pct);
+                        } else if (diff < 0) {
+                            ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.45f, 1.0f),
+                                               "Tienes x%d (tuyo %d%%) -> PEOR (%d IV)",
+                                               comp.cantidadEspecie, mioPct, diff);
                             if (!juez.esPerfecto && !vivo.shiny) {
-                                std::snprintf(consejoBuf, sizeof(consejoBuf), "OMITIR - Ya tienes uno mejor (%d%%)", mioPct);
+                                std::snprintf(consejoBuf, sizeof(consejoBuf), "OMITIR - El tuyo es mejor (%d%% vs %d%%)", mioPct, pct);
                                 consejoTxt = consejoBuf;
                                 consejoBg = ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
-                                consejoTx = ImVec4(0.72f, 0.78f, 0.88f, 1.0f);
+                                consejoTx = ImVec4(0.76f, 0.82f, 0.92f, 1.0f);
+                            }
+                        } else {
+                            ImGui::TextDisabled("Tienes x%d (tuyo %d%%) -> IGUAL EN IVs",
+                                                comp.cantidadEspecie, mioPct);
+                            if (!juez.esPerfecto && !vivo.shiny) {
+                                std::snprintf(consejoBuf, sizeof(consejoBuf), "OMITIR - Igual que el tuyo (%d%%)", mioPct);
+                                consejoTxt = consejoBuf;
+                                consejoBg = ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
+                                consejoTx = ImVec4(0.76f, 0.82f, 0.92f, 1.0f);
                             }
                         }
                     }
@@ -352,6 +369,9 @@ static void dibujarTarjetaHUD() {
                         consejoBg = ImVec4(0.98f, 0.80f, 0.18f, 0.28f);
                         consejoTx = ImVec4(1.00f, 0.88f, 0.24f, 1.0f);
                     }
+                } else {
+                    ImGui::Separator();
+                    ImGui::TextDisabled("TU COLECCION: Sin datos de cajas/equipo");
                 }
 
                 ImGui::Spacing();
