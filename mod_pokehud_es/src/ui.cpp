@@ -386,8 +386,8 @@ static void dibujarTarjetaHUD() {
 }
 
 void setup_ui() {
-    // Render automatico en combate (root_element.h arranca con showing = true, sin pulsar ZL+R)
-    ROOT.FunctionElement([]() {
+    // ROOT.callbacks corre cada frame entre NewFrame() y Render(), sin requerir ZL+R
+    ROOT.callbacks.push_back([]() {
         dibujarTarjetaHUD();
     });
 }
