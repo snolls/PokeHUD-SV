@@ -1,40 +1,15 @@
 #ifdef IMGUI_ENABLED
 #include "ui/ui.h"
 #include "pokedex_es.h"
+#include "pokedex_full_es.h"
+#include "battle_reader.h"
 
 #include <cstdio>
 
 using namespace ui;
 using namespace pokehud;
 
-struct EstadoEnemigo {
-    int presetIdx = 0;
-    int dex = 39;
-    int nivel = 10;
-    int hpActual = 37;
-    int hpMax = 37;
-    int tipo1 = NORMAL;
-    int tipo2 = HADA;
-    int ivs[6] = {31, 31, 31, 31, 31, 31};
-    bool shiny = false;
-    bool temaPurpura = true;
-    char nombre[48] = "Jigglypuff";
-};
-
-static EstadoEnemigo g_enemigo;
-
-static void aplicarPreset(int idx) {
-    if (idx < 0 || idx >= static_cast<int>(PALDEA_PRESETS.size())) return;
-    const auto& p = PALDEA_PRESETS[idx];
-    g_enemigo.presetIdx = idx;
-    g_enemigo.dex       = p.dex;
-    g_enemigo.tipo1     = p.tipo1;
-    g_enemigo.tipo2     = p.tipo2;
-    std::snprintf(g_enemigo.nombre, sizeof(g_enemigo.nombre), "%s", p.nombre);
-    int maxHp = ((2 * p.hpBase + g_enemigo.ivs[0]) * g_enemigo.nivel) / 100 + g_enemigo.nivel + 10;
-    g_enemigo.hpMax    = maxHp > 0 ? maxHp : 1;
-    g_enemigo.hpActual = g_enemigo.hpMax;
-}
+static bool g_temaPurpura = true;
 
 static void aplicarTemaPokemon(bool purpura) {
     ImGuiStyle& s = ImGui::GetStyle();
@@ -107,62 +82,75 @@ static ImVec4 colorIV(int iv) {
 }
 
 void setup_ui() {
-    static auto pokeHudWindow = ROOT.Window([](Window &_) {
-        _.title = "PokeHUD · Pokemon Purpura";
+    ROOT.Window([](Window &_) {
+        _.title = "PokeHUD - Pokemon Purpura";
         _.toggleable = false;
-        _.initialPos = ImVec2(24, 24);
-        _.initialSize = ImVec2(375, 520);
+        _.initialPos = ImVec2(20, 20);
+        _.initialSize = ImVec2(375, 535);
 
         _.FunctionElement([]() {
-            aplicarTemaPokemon(g_enemigo.temaPurpura);
+            aplicarTemaPokemon(g_temaPurpura);
+            refrescarVidaEnVivo();
 
-            if (ImGui::SmallButton(g_enemigo.temaPurpura ? "Tema: Purpura" : "Tema: Escarlata")) {
-                g_enemigo.temaPurpura = !g_enemigo.temaPurpura;
+            if (ImGui::SmallButton(g_temaPurpura ? "Tema: Purpura" : "Tema: Escarlata")) {
+                g_temaPurpura = !g_temaPurpura;
             }
             ImGui::SameLine();
             ImGui::TextDisabled("ZL+R: Ocultar | Y: Mover");
 
             ImGui::Separator();
 
-            if (g_enemigo.shiny) {
-                ImGui::TextColored(ImVec4(1.0f, 0.84f, 0.0f, 1.0f), "[SHINY]");
-                ImGui::SameLine();
-            }
-            ImGui::Text("#%03d %s  (Nv. %d)", g_enemigo.dex, g_enemigo.nombre, g_enemigo.nivel);
-
-            dibujarBadgeTipo(g_enemigo.tipo1);
-            if (g_enemigo.tipo2 != NINGUNO && g_enemigo.tipo2 != g_enemigo.tipo1) {
-                ImGui::SameLine();
-                dibujarBadgeTipo(g_enemigo.tipo2);
+            const auto& vivo = obtenerEnemigoVivo();
+            if (!vivo.detectado) {
+                ImGui::Spacing();
+                ImGui::TextColored(ImVec4(0.76f, 0.80f, 1.0f, 1.0f), "Esperando combate enemigo...");
+                ImGui::TextDisabled("Inicia un combate salvaje o contra");
+                ImGui::TextDisabled("entrenador para ver datos en vivo.");
+                return;
             }
 
-            ImGui::SameLine();
-            if (ImGui::SmallButton("<")) {
-                int next = (g_enemigo.presetIdx - 1 + static_cast<int>(PALDEA_PRESETS.size())) % static_cast<int>(PALDEA_PRESETS.size());
-                aplicarPreset(next);
+            // Cabecera del enemigo real
+            const auto& esp = obtenerEspecie(vivo.monsNo);
+            if (vivo.shiny) {
+                ImGui::TextColored(ImVec4(1.0f, 0.84f, 0.0f, 1.0f), "[SHINY!]");
+                ImGui::SameLine();
             }
-            ImGui::SameLine();
-            if (ImGui::SmallButton(">")) {
-                int next = (g_enemigo.presetIdx + 1) % static_cast<int>(PALDEA_PRESETS.size());
-                aplicarPreset(next);
+
+            if (vivo.coreParamEncontrado) {
+                ImGui::Text("#%03d %s  (Nv. %d)", vivo.monsNo, esp.nombre, vivo.nivel);
+                ImGui::TextDisabled("Naturaleza: %s", nombreNaturalezaES(vivo.naturaleza));
+                dibujarBadgeTipo(vivo.tipo1);
+                if (vivo.tipo2 != NINGUNO && vivo.tipo2 != vivo.tipo1) {
+                    ImGui::SameLine();
+                    dibujarBadgeTipo(vivo.tipo2);
+                }
+            } else {
+                ImGui::Text("Combate #%d activo", vivo.combatesDetectados);
+                ImGui::TextDisabled("Leyendo estructura CoreParam...");
             }
 
             ImGui::Separator();
 
-            float ratio = static_cast<float>(g_enemigo.hpActual) / static_cast<float>(g_enemigo.hpMax);
+            // Vida REAL (PS) actualizada en vivo
+            float ratio = static_cast<float>(vivo.hpActual) / static_cast<float>(vivo.hpMax > 0 ? vivo.hpMax : 1);
             if (ratio < 0.0f) ratio = 0.0f;
             if (ratio > 1.0f) ratio = 1.0f;
 
             char hpTxt[48];
             std::snprintf(hpTxt, sizeof(hpTxt), "PS: %d / %d (%d%%)",
-                          g_enemigo.hpActual, g_enemigo.hpMax, static_cast<int>(ratio * 100.0f));
+                          vivo.hpActual, vivo.hpMax, static_cast<int>(ratio * 100.0f));
             ImGui::PushStyleColor(ImGuiCol_PlotHistogram, colorVida(ratio));
             ImGui::ProgressBar(ratio, ImVec2(-1.0f, 18.0f), hpTxt);
             ImGui::PopStyleColor();
 
+            if (!vivo.coreParamEncontrado) {
+                return;
+            }
+
             ImGui::Separator();
 
-            EfectividadDefensiva ef = calcularEfectividad(g_enemigo.tipo1, g_enemigo.tipo2);
+            // Debilidades y Fortalezas reales
+            EfectividadDefensiva ef = calcularEfectividad(vivo.tipo1, vivo.tipo2);
 
             ImGui::TextDisabled("DEBILIDADES (ATACA CON ESTO)");
             dibujarFilaTipos("x4:", ImVec4(1.00f, 0.25f, 0.25f, 1.0f), ef.debil4x);
@@ -179,10 +167,11 @@ void setup_ui() {
 
             ImGui::Separator();
 
-            ImGui::TextDisabled("IVs DEL ENEMIGO (0 - 31)");
+            // IVs REALES (0 - 31)
+            ImGui::TextDisabled("IVs REALES DEL ENEMIGO (0 - 31)");
             static constexpr const char* STATS[6] = {"PS", "Ataque", "Defensa", "At.Esp", "Def.Esp", "Veloc."};
             for (int i = 0; i < 6; ++i) {
-                int iv = g_enemigo.ivs[i];
+                int iv = vivo.ivs[i];
                 ImGui::Text("%-7s", STATS[i]);
                 ImGui::SameLine(72.0f);
 
@@ -198,7 +187,8 @@ void setup_ui() {
 
             ImGui::Separator();
 
-            VeredictoJuez juez = evaluarJuez(g_enemigo.ivs);
+            // Veredicto del Juez
+            VeredictoJuez juez = evaluarJuez(vivo.ivs);
             ImVec4 colJuez = juez.esPerfecto
                 ? ImVec4(1.00f, 0.84f, 0.16f, 1.0f)
                 : ImVec4(0.84f, 0.88f, 0.96f, 1.0f);
