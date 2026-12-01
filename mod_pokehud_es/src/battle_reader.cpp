@@ -602,25 +602,10 @@ struct SCXorShift32 {
     }
 };
 
-static uintptr_t buscarBloqueSaveSV(uint32_t targetKey) {
-    // RaidCrawler Offsets v3.0.1/v4.0.0: BlockKeyPointer = [0x47350D8, 0xD8, 0x0, 0x0, 0x30, 0x0]
-    auto* mainMod = hk::ro::getMainModule();
-    if (!mainMod) return 0;
-
-    uintptr_t p = mainMod->range().start() + 0x47350D8ull;
-    static constexpr uintptr_t CHAIN[] = { 0xD8, 0x0, 0x0, 0x30 };
-
-    if (!isReadable(p, 8)) return 0;
-    p = *reinterpret_cast<uintptr_t*>(p);
-
-    for (uintptr_t off : CHAIN) {
-        if (!isReadable(p + off, 8)) return 0;
-        p = *reinterpret_cast<uintptr_t*>(p + off);
-    }
-
-    if (!isReadable(p + 8, 16)) return 0;
-    uintptr_t start = *reinterpret_cast<uintptr_t*>(p + 8);
-    uintptr_t end   = *reinterpret_cast<uintptr_t*>(p + 16);
+static uintptr_t buscarEnTablaBloques(uintptr_t tablePtr, uint32_t targetKey) {
+    if (!isReadable(tablePtr + 8, 16)) return 0;
+    uintptr_t start = *reinterpret_cast<uintptr_t*>(tablePtr + 8);
+    uintptr_t end   = *reinterpret_cast<uintptr_t*>(tablePtr + 16);
 
     if (!isReadable(start, 48) || end <= start || ((end - start) % 48) != 0) return 0;
     if ((end - start) > 48ull * 250000ull) return 0;
@@ -638,6 +623,30 @@ static uintptr_t buscarBloqueSaveSV(uint32_t targetKey) {
         } else {
             start = mid + 48ull;
         }
+    }
+    return 0;
+}
+
+static uintptr_t buscarBloqueSaveSV(uint32_t targetKey) {
+    // RaidCrawler Offsets v3.0.1/v4.0.0: BlockKeyPointer = [0x47350D8, 0xD8, 0x0, 0x0, 0x30, 0x0]
+    auto* mainMod = hk::ro::getMainModule();
+    if (!mainMod) return 0;
+
+    uintptr_t p = mainMod->range().start() + 0x47350D8ull;
+    static constexpr uintptr_t CHAIN[] = { 0xD8, 0x0, 0x0, 0x30 };
+
+    if (!isReadable(p, 8)) return 0;
+    p = *reinterpret_cast<uintptr_t*>(p);
+
+    for (uintptr_t off : CHAIN) {
+        if (!isReadable(p + off, 8)) return 0;
+        p = *reinterpret_cast<uintptr_t*>(p + off);
+    }
+
+    if (uintptr_t hit = buscarEnTablaBloques(p, targetKey)) return hit;
+    if (isReadable(p, 8)) {
+        uintptr_t pDeref = *reinterpret_cast<uintptr_t*>(p);
+        if (uintptr_t hit = buscarEnTablaBloques(pDeref, targetKey)) return hit;
     }
     return 0;
 }
@@ -676,7 +685,8 @@ static void leerBolsaPokeballsSV(BolsaPokeballs& out) {
     const uint8_t* itemsBase = nullptr;
     uint8_t typeCode = decBuf[0];
     uint32_t blkSize = readU32(decBuf + 1);
-    if ((typeCode == 5 || typeCode == 8) && blkSize >= 256 && blkSize <= 200000) {
+    // SCTypeCode: OBJECT = 4, ARRAY = 5 (KItem es OBJECT = 4, tamano ~0xBB80)
+    if ((typeCode == 4 || typeCode == 5) && blkSize >= 256 && blkSize <= 300000) {
         itemsBase = decBuf + 5;
     } else {
         // Fallback: comprobar si el bloque ya esta sin cifrar en RAM

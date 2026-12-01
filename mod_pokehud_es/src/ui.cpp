@@ -11,6 +11,7 @@ using namespace ui;
 using namespace pokehud;
 
 static bool g_temaPurpura = true;
+static bool g_hudVisible = true;
 
 static ImU32 toU32(ImVec4 c) {
     return ImGui::ColorConvertFloat4ToU32(c);
@@ -107,7 +108,7 @@ static void dibujarSeccionCaptura(const DatosEnemigoVivo& vivo, int catchRate) {
     FilaBall lista[16];
     int n = 0;
 
-    if (vivo.bolsa.leida && vivo.bolsa.count > 0) {
+    if (vivo.bolsa.leida) {
         for (int i = 0; i < vivo.bolsa.count && n < 16; ++i) {
             const auto& b = vivo.bolsa.balls[i];
             lista[n].id       = b.itemId;
@@ -117,8 +118,8 @@ static void dibujarSeccionCaptura(const DatosEnemigoVivo& vivo, int catchRate) {
             ++n;
         }
     } else {
-        // Fallback si no se pudo leer bolsa: mostrar las 4 balls principales
-        static constexpr uint16_t DEF_IDS[4] = { 4, 3, 2, 15 };
+        // Fallback minimo solo si la bolsa no pudo leerse (sin inventar balls raras)
+        static constexpr uint16_t DEF_IDS[3] = { 4, 3, 2 };
         for (uint16_t id : DEF_IDS) {
             lista[n].id       = id;
             lista[n].nombre   = nombreCortoBall(id);
@@ -128,7 +129,7 @@ static void dibujarSeccionCaptura(const DatosEnemigoVivo& vivo, int catchRate) {
         }
     }
 
-    // Ordenar: mayor % de captura primero (dejando Master Ball al final para priorizar balls normales)
+    // Ordenar: mayor % primero (dejando Master Ball al final)
     for (int i = 0; i < n; ++i) {
         for (int j = i + 1; j < n; ++j) {
             int scoreI = (lista[i].id == 1) ? -1 : lista[i].pct;
@@ -141,38 +142,52 @@ static void dibujarSeccionCaptura(const DatosEnemigoVivo& vivo, int catchRate) {
         }
     }
 
-    int mostrar = n < 6 ? n : 6;
     ImGui::Separator();
-    ImGui::TextDisabled("CAPTURA EN VIVO");
-    const char* subCap = (vivo.bolsa.leida && vivo.bolsa.count > 0) ? "Tu bolsa" : "Estimado";
+    ImGui::TextDisabled("CAPTURA");
+    const char* subCap = vivo.bolsa.leida ? "Tu bolsa" : "Basico";
     float subW = ImGui::CalcTextSize(subCap).x;
     ImGui::SameLine(ImGui::GetWindowWidth() - subW - 14.0f);
     ImGui::TextDisabled("%s", subCap);
 
-    float colW = (ImGui::GetWindowWidth() - 38.0f) * 0.5f;
-    for (int i = 0; i < mostrar; ++i) {
-        int col = i % 2;
-        if (col == 1) {
-            ImGui::SameLine(14.0f + colW + 10.0f);
-        }
+    if (n == 0) {
+        ImGui::TextDisabled("Sin Pokeballs en tu bolsa");
+        return;
+    }
 
-        ImGui::BeginGroup();
+    int mostrar = n < 6 ? n : 6;
+    int filas = (mostrar + 1) / 2;
+    float fullW = ImGui::GetWindowWidth() - 28.0f;
+    float gap = 18.0f;
+    float colW = (fullW - gap) * 0.5f;
+    float rowH = 18.0f;
+
+    ImVec2 origin = ImGui::GetCursorScreenPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImU32 colNom = IM_COL32(242, 246, 255, 255);
+    ImU32 colQty = IM_COL32(150, 162, 184, 255);
+
+    for (int i = 0; i < mostrar; ++i) {
+        int r = i / 2;
+        int c = i % 2;
+        float x0 = origin.x + (c == 1 ? (colW + gap) : 0.0f);
+        float xRight = x0 + colW;
+        float y = origin.y + r * rowH;
+
+        dl->AddText(ImVec2(x0, y), colNom, lista[i].nombre);
         if (lista[i].cantidad >= 0) {
-            ImGui::Text("%s", lista[i].nombre);
-            ImGui::SameLine(0.0f, 3.0f);
-            ImGui::TextDisabled("x%d", lista[i].cantidad);
-        } else {
-            ImGui::Text("%s", lista[i].nombre);
+            float nomW = ImGui::CalcTextSize(lista[i].nombre).x;
+            char qTxt[16];
+            std::snprintf(qTxt, sizeof(qTxt), "x%d", lista[i].cantidad);
+            dl->AddText(ImVec2(x0 + nomW + 4.0f, y), colQty, qTxt);
         }
 
         char pctTxt[12];
         std::snprintf(pctTxt, sizeof(pctTxt), "%d%%", lista[i].pct);
         float pctW = ImGui::CalcTextSize(pctTxt).x;
-        float rightEdge = (col == 0) ? (14.0f + colW) : (ImGui::GetWindowWidth() - 14.0f);
-        ImGui::SameLine(rightEdge - pctW);
-        ImGui::TextColored(colorCaptura(lista[i].pct), "%s", pctTxt);
-        ImGui::EndGroup();
+        dl->AddText(ImVec2(xRight - pctW, y), toU32(colorCaptura(lista[i].pct)), pctTxt);
     }
+
+    ImGui::Dummy(ImVec2(fullW, filas * rowH));
 }
 
 static void dibujarBarraModerna(float width, float height, float ratio, ImVec4 fillCol) {
@@ -232,8 +247,16 @@ static void dibujarTarjetaHUD() {
     const auto& vivo = obtenerEnemigoVivo();
     bool modoMenu = InputUtil::isInputToggled();
 
-    // Auto-aparece en combate SIN pulsar ZL+R; se oculta fuera de combate salvo si pulsas ZL+R
-    bool mostrar = (vivo.detectado && vivo.enCombate) || modoMenu;
+    // L + R (LB + RB) para ocultar o mostrar la ventana a placer en cualquier momento
+    bool toggleHud =
+        (InputUtil::isButtonHold(nn::hid::NpadButton::L) && InputUtil::isButtonPress(nn::hid::NpadButton::R)) ||
+        (InputUtil::isButtonHold(nn::hid::NpadButton::R) && InputUtil::isButtonPress(nn::hid::NpadButton::L));
+    if (toggleHud) {
+        g_hudVisible = !g_hudVisible;
+    }
+
+    // Visible en combate si el usuario no la oculto con L+R (o siempre en modoMenu ZL+R)
+    bool mostrar = (g_hudVisible && vivo.detectado && vivo.enCombate) || modoMenu;
     if (!mostrar) return;
 
     // Estilo moderno minimalista acorde a la UI de Pokemon Purpura / Escarlata
@@ -414,14 +437,13 @@ static void dibujarTarjetaHUD() {
 
                 ImGui::Spacing();
 
-                // 5. Probabilidad de captura en vivo (solo salvajes) + Comparativa Cajas/Equipo
+                // 5. Probabilidad de captura en vivo (solo salvajes) + Veredicto simple
                 const auto& comp = vivo.comp;
                 bool esEntrenador = vivo.esEntrenador;
                 if (!esEntrenador) {
                     dibujarSeccionCaptura(vivo, static_cast<int>(esp.catchRate));
-                    ImGui::Spacing();
                 }
-                bool recomendarCapturar = (!esEntrenador) && (vivo.shiny || juez.esPerfecto);
+
                 const char* consejoTxt = juez.titulo;
                 ImVec4 consejoBg = juez.esPerfecto
                     ? ImVec4(0.98f, 0.80f, 0.18f, 0.22f)
@@ -437,15 +459,14 @@ static void dibujarTarjetaHUD() {
                     consejoTxt = consejoBuf;
                     consejoBg = ImVec4(0.58f, 0.36f, 0.98f, 0.20f);
                     consejoTx = ImVec4(0.85f, 0.78f, 1.00f, 1.0f);
+                } else if (vivo.shiny) {
+                    std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR YA - SHINY!");
+                    consejoTxt = consejoBuf;
+                    consejoBg = ImVec4(0.98f, 0.80f, 0.18f, 0.28f);
+                    consejoTx = ImVec4(1.00f, 0.88f, 0.24f, 1.0f);
                 } else if (comp.escaneado) {
-                    ImGui::Separator();
-                    ImGui::TextDisabled("TU COLECCION (%d Pokemon)", comp.totalPropios);
-
-                    // A) Misma especie
                     if (!comp.tengoEspecie) {
-                        ImGui::TextColored(ImVec4(0.24f, 0.90f, 0.65f, 1.0f), "Especie: NUEVO (no lo tienes)");
-                        recomendarCapturar = true;
-                        std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR - Nuevo en tu Pokedex!");
+                        std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR - Nuevo (no lo tienes)");
                         consejoTxt = consejoBuf;
                         consejoBg = ImVec4(0.16f, 0.84f, 0.56f, 0.22f);
                         consejoTx = ImVec4(0.32f, 0.96f, 0.70f, 1.0f);
@@ -453,75 +474,22 @@ static void dibujarTarjetaHUD() {
                         int mioPct = (comp.mejorEspecieIvTotal * 100) / 186;
                         int diff = juez.total - comp.mejorEspecieIvTotal;
                         if (diff > 0) {
-                            ImGui::TextColored(ImVec4(0.98f, 0.82f, 0.18f, 1.0f),
-                                               "Tienes x%d (tuyo %d%%) -> MEJOR (+%d IV)!",
-                                               comp.cantidadEspecie, mioPct, diff);
-                            recomendarCapturar = true;
                             std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR - Mejor que el tuyo (+%d IV)", diff);
                             consejoTxt = consejoBuf;
                             consejoBg = ImVec4(0.98f, 0.80f, 0.18f, 0.22f);
                             consejoTx = ImVec4(0.98f, 0.86f, 0.24f, 1.0f);
                         } else if (diff < 0) {
-                            ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.45f, 1.0f),
-                                               "Tienes x%d (tuyo %d%%) -> PEOR (%d IV)",
-                                               comp.cantidadEspecie, mioPct, diff);
-                            if (!juez.esPerfecto && !vivo.shiny) {
-                                std::snprintf(consejoBuf, sizeof(consejoBuf), "OMITIR - El tuyo es mejor (%d%% vs %d%%)", mioPct, pct);
-                                consejoTxt = consejoBuf;
-                                consejoBg = ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
-                                consejoTx = ImVec4(0.76f, 0.82f, 0.92f, 1.0f);
-                            }
-                        } else {
-                            ImGui::TextDisabled("Tienes x%d (tuyo %d%%) -> IGUAL EN IVs",
-                                                comp.cantidadEspecie, mioPct);
-                            if (!juez.esPerfecto && !vivo.shiny) {
-                                std::snprintf(consejoBuf, sizeof(consejoBuf), "OMITIR - Igual que el tuyo (%d%%)", mioPct);
-                                consejoTxt = consejoBuf;
-                                consejoBg = ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
-                                consejoTx = ImVec4(0.76f, 0.82f, 0.92f, 1.0f);
-                            }
-                        }
-                    }
-
-                    // B) Comparativa mismo tipo
-                    const char* nomTipo = (vivo.tipo1 >= 0 && vivo.tipo1 < 18) ? TIPOS_ES[vivo.tipo1].nombre : "tipo";
-                    if (!comp.tengoMismoTipo) {
-                        ImGui::TextColored(ImVec4(0.38f, 0.82f, 1.0f, 1.0f),
-                                           "Tipo %s: No tienes ninguno aun!", nomTipo);
-                        if (!recomendarCapturar) {
-                            std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR - Primer tipo %s", nomTipo);
+                            std::snprintf(consejoBuf, sizeof(consejoBuf), "OMITIR - Ya tienes uno mejor (%d%% vs %d%%)", mioPct, pct);
                             consejoTxt = consejoBuf;
-                            consejoBg = ImVec4(0.24f, 0.72f, 0.98f, 0.22f);
-                            consejoTx = ImVec4(0.45f, 0.85f, 1.00f, 1.0f);
-                        }
-                    } else {
-                        const auto& mejorEsp = obtenerEspecie(comp.mejorTipoMonsNo);
-                        int tipoPct = (comp.mejorTipoIvTotal * 100) / 186;
-                        if (juez.total > comp.mejorTipoIvTotal) {
-                            ImGui::TextColored(ImVec4(0.28f, 0.90f, 0.56f, 1.0f),
-                                               "Mejor IV que tu %s (%s %d%%)!",
-                                               nomTipo, mejorEsp.nombre, tipoPct);
-                            if (!recomendarCapturar) {
-                                std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR - Mejor IV en tipo %s!", nomTipo);
-                                consejoTxt = consejoBuf;
-                                consejoBg = ImVec4(0.18f, 0.82f, 0.48f, 0.22f);
-                                consejoTx = ImVec4(0.34f, 0.95f, 0.62f, 1.0f);
-                            }
+                            consejoBg = ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
+                            consejoTx = ImVec4(0.76f, 0.82f, 0.92f, 1.0f);
                         } else {
-                            ImGui::TextDisabled("Tu mejor %s: %s (%d%%)",
-                                                nomTipo, mejorEsp.nombre, tipoPct);
+                            std::snprintf(consejoBuf, sizeof(consejoBuf), "OMITIR - Igual que el tuyo (%d%%)", mioPct);
+                            consejoTxt = consejoBuf;
+                            consejoBg = ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
+                            consejoTx = ImVec4(0.76f, 0.82f, 0.92f, 1.0f);
                         }
                     }
-
-                    if (vivo.shiny) {
-                        std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR YA! - POKEMON SHINY!");
-                        consejoTxt = consejoBuf;
-                        consejoBg = ImVec4(0.98f, 0.80f, 0.18f, 0.28f);
-                        consejoTx = ImVec4(1.00f, 0.88f, 0.24f, 1.0f);
-                    }
-                } else {
-                    ImGui::Separator();
-                    ImGui::TextDisabled("TU COLECCION: Sin datos de cajas/equipo");
                 }
 
                 ImGui::Spacing();
@@ -539,6 +507,13 @@ static void dibujarTarjetaHUD() {
                     consejoTxt
                 );
                 ImGui::Dummy(ImVec2(bw, bh));
+
+                if (!modoMenu) {
+                    const char* hint = "L+R: Ocultar / Mostrar";
+                    float hw = ImGui::CalcTextSize(hint).x;
+                    ImGui::SetCursorPosX((ImGui::GetWindowWidth() - hw) * 0.5f);
+                    ImGui::TextDisabled("%s", hint);
+                }
             }
 
             if (modoMenu) {
