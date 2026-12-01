@@ -410,7 +410,7 @@ static uint8_t obtenerMyClientID(btl::BattleUnit* unit) {
     return 0;
 }
 
-static uint32_t resolverTidJugadorSV() {
+static uintptr_t resolverMyStatusSV() {
     // PokeDataOffsetsSV v4.0.0 MyStatusPointer: [0x47350d8, 0xD8, 0x8, 0xB8, 0x0, 0x40]
     auto* mainMod = hk::ro::getMainModule();
     if (!mainMod) return 0;
@@ -427,8 +427,53 @@ static uint32_t resolverTidJugadorSV() {
     }
 
     uintptr_t statusAddr = addr + 0x40ull;
-    if (!isReadable(statusAddr, 4)) return 0;
+    return isReadable(statusAddr, 0x10) ? statusAddr : 0;
+}
+
+static uint32_t resolverTidJugadorSV() {
+    uintptr_t statusAddr = resolverMyStatusSV();
+    if (!statusAddr) return 0;
     return readU32(reinterpret_cast<const uint8_t*>(statusAddr));
+}
+
+uint8_t obtenerIdiomaJuegoSV() {
+    static uint8_t s_cachedLang = 0;
+    if (s_cachedLang >= 1 && s_cachedLang <= 10) return s_cachedLang;
+
+    // 1. MyStatus9 + 0x07 (PKHeX.Core oficial: 1=JP, 2=EN, 3=FR, 4=IT, 5=DE, 7=ES, 8=KO, 9=CHS, 10=CHT)
+    uintptr_t statusAddr = resolverMyStatusSV();
+    if (statusAddr != 0) {
+        uint8_t lang = reinterpret_cast<const uint8_t*>(statusAddr)[0x07];
+        if (lang >= 1 && lang <= 10) {
+            s_cachedLang = lang;
+            return s_cachedLang;
+        }
+    }
+
+    // 2. Fallback: puntero de idioma runtime de switch-mods (cc_hooks.h v3.0.1/4.0.0)
+    auto* mainMod = hk::ro::getMainModule();
+    if (mainMod) {
+        uintptr_t langPtr = mainMod->range().start() + 0x04735140ull + (0x2cull * sizeof(uintptr_t));
+        if (isReadable(langPtr, 1)) {
+            uint8_t lang = *reinterpret_cast<const uint8_t*>(langPtr);
+            if (lang >= 1 && lang <= 10) {
+                s_cachedLang = lang;
+                return s_cachedLang;
+            }
+        }
+    }
+    return 0;
+}
+
+bool esJuegoEscarlataSV() {
+    uintptr_t statusAddr = resolverMyStatusSV();
+    if (statusAddr != 0) {
+        // MyStatus9 + 0x04: 50 = Scarlet (Escarlata), 51 = Violet (Purpura)
+        uint8_t gameId = reinterpret_cast<const uint8_t*>(statusAddr)[0x04];
+        if (gameId == 50) return true;
+        if (gameId == 51) return false;
+    }
+    return false;
 }
 
 static void registrarPropio(const ResumenPK9& r, int enemyMons, int enemyTipo1, int enemyTipo2) {

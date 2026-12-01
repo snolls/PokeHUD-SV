@@ -58,6 +58,8 @@ struct DatosEnemigoVivo {
 DatosEnemigoVivo& obtenerEnemigoVivo();
 void refrescarVidaEnVivo();
 void instalarHooksCombate();
+uint8_t obtenerIdiomaJuegoSV();
+bool esJuegoEscarlataSV();
 
 const char* nombreNaturalezaES(int id);
 

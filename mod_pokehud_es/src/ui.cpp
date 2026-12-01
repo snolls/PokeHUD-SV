@@ -2,6 +2,7 @@
 #include "ui/ui.h"
 #include "pokedex_es.h"
 #include "pokedex_full_es.h"
+#include "i18n.h"
 #include "battle_reader.h"
 
 #include <cmath>
@@ -11,7 +12,20 @@ using namespace ui;
 using namespace pokehud;
 
 static bool g_temaPurpura = true;
+static bool g_temaAutoInit = false;
 static bool g_hudVisible = true;
+static int  g_idiomaOverride = -1; // -1 = Auto (idioma del juego), 0..4 = ES/EN/FR/IT/DE
+
+static IdiomaHUD obtenerIdiomaActivo() {
+    if (g_idiomaOverride >= 0 && g_idiomaOverride < LANG_COUNT) {
+        return static_cast<IdiomaHUD>(g_idiomaOverride);
+    }
+    uint8_t gameLang = obtenerIdiomaJuegoSV();
+    if (gameLang >= 1 && gameLang <= 10) {
+        return idiomaDesdeJuego(gameLang);
+    }
+    return LANG_ES;
+}
 
 static ImU32 toU32(ImVec4 c) {
     return ImGui::ColorConvertFloat4ToU32(c);
@@ -38,41 +52,21 @@ static ImVec4 colorCaptura(int pct) {
     return ImVec4(0.95f, 0.32f, 0.32f, 1.0f);
 }
 
-static const char* nombreCortoBall(uint16_t itemId) {
-    switch (itemId) {
-        case 1:  return "Master";
-        case 2:  return "Ultra";
-        case 3:  return "Super";
-        case 4:  return "Poke";
-        case 6:  return "Malla";
-        case 7:  return "Buceo*";
-        case 8:  return "Nido";
-        case 9:  return "Acopio";
-        case 10: return "Turno";
-        case 11: return "Lujo";
-        case 12: return "Honor";
-        case 13: return "Ocaso*";
-        case 14: return "Sana";
-        case 15: return "Veloz T1";
-        default: return "Ball";
-    }
-}
-
 static float multiplicadorBall(uint16_t itemId, const DatosEnemigoVivo& vivo) {
     bool esAgua  = (vivo.tipo1 == AGUA  || vivo.tipo2 == AGUA);
     bool esBicho = (vivo.tipo1 == BICHO || vivo.tipo2 == BICHO);
     switch (itemId) {
         case 2:  return 2.0f;                                          // Ultra Ball
-        case 3:  return 1.5f;                                          // Super Ball
-        case 6:  return (esAgua || esBicho) ? 3.5f : 1.0f;             // Malla Ball
-        case 7:  return esAgua ? 3.5f : 1.0f;                          // Buceo Ball (agua)
+        case 3:  return 1.5f;                                          // Super / Great Ball
+        case 6:  return (esAgua || esBicho) ? 3.5f : 1.0f;             // Malla / Net Ball
+        case 7:  return esAgua ? 3.5f : 1.0f;                          // Buceo / Dive Ball
         case 8:  return (vivo.nivel > 0 && vivo.nivel < 31)
                         ? ((41.0f - static_cast<float>(vivo.nivel)) / 10.0f)
-                        : 1.0f;                                        // Nido Ball
-        case 9:  return vivo.comp.tengoEspecie ? 3.5f : 1.0f;          // Acopio Ball
-        case 13: return 3.0f;                                          // Ocaso Ball (noche/cueva)
-        case 15: return 5.0f;                                          // Veloz Ball (Turno 1)
-        default: return 1.0f;                                          // Poke/Lujo/Honor/Sana/Turno T1
+                        : 1.0f;                                        // Nido / Nest Ball
+        case 9:  return vivo.comp.tengoEspecie ? 3.5f : 1.0f;          // Acopio / Repeat Ball
+        case 13: return 3.0f;                                          // Ocaso / Dusk Ball
+        case 15: return 5.0f;                                          // Veloz / Quick Ball T1
+        default: return 1.0f;                                          // Poke/Lujo/Honor/Sana/Turno
     }
 }
 
@@ -83,7 +77,7 @@ static int calcularProbCaptura(uint16_t itemId, const DatosEnemigoVivo& vivo, in
     if (hpCur > hpMax) hpCur = hpMax;
     if (catchRate < 3) catchRate = 3;
 
-    // Formula oficial Gen 9 (Pokemon Escarlata / Purpura)
+    // Formula oficial Gen 9 (Pokemon Scarlet / Violet)
     float hpFactor = (3.0f * hpMax - 2.0f * hpCur) / (3.0f * hpMax);
     float ballMult = multiplicadorBall(itemId, vivo);
     float a = hpFactor * static_cast<float>(catchRate) * ballMult;
@@ -97,7 +91,7 @@ static int calcularProbCaptura(uint16_t itemId, const DatosEnemigoVivo& vivo, in
     return pct;
 }
 
-static void dibujarSeccionCaptura(const DatosEnemigoVivo& vivo, int catchRate) {
+static void dibujarSeccionCaptura(const DatosEnemigoVivo& vivo, int catchRate, IdiomaHUD lang, const TextosUI& txt) {
     struct FilaBall {
         uint16_t id;
         const char* nombre;
@@ -112,17 +106,17 @@ static void dibujarSeccionCaptura(const DatosEnemigoVivo& vivo, int catchRate) {
         for (int i = 0; i < vivo.bolsa.count && n < 16; ++i) {
             const auto& b = vivo.bolsa.balls[i];
             lista[n].id       = b.itemId;
-            lista[n].nombre   = nombreCortoBall(b.itemId);
+            lista[n].nombre   = nombreBallLocal(b.itemId, lang);
             lista[n].cantidad = b.cantidad;
             lista[n].pct      = calcularProbCaptura(b.itemId, vivo, catchRate);
             ++n;
         }
     } else {
-        // Fallback minimo solo si la bolsa no pudo leerse (sin inventar balls raras)
+        // Fallback basico si la bolsa no pudo leerse
         static constexpr uint16_t DEF_IDS[3] = { 4, 3, 2 };
         for (uint16_t id : DEF_IDS) {
             lista[n].id       = id;
-            lista[n].nombre   = nombreCortoBall(id);
+            lista[n].nombre   = nombreBallLocal(id, lang);
             lista[n].cantidad = -1;
             lista[n].pct      = calcularProbCaptura(id, vivo, catchRate);
             ++n;
@@ -143,14 +137,14 @@ static void dibujarSeccionCaptura(const DatosEnemigoVivo& vivo, int catchRate) {
     }
 
     ImGui::Separator();
-    ImGui::TextDisabled("CAPTURA");
-    const char* subCap = vivo.bolsa.leida ? "Tu bolsa" : "Basico";
+    ImGui::TextDisabled("%s", txt.captura);
+    const char* subCap = vivo.bolsa.leida ? txt.tuBolsa : txt.basico;
     float subW = ImGui::CalcTextSize(subCap).x;
     ImGui::SameLine(ImGui::GetWindowWidth() - subW - 14.0f);
     ImGui::TextDisabled("%s", subCap);
 
     if (n == 0) {
-        ImGui::TextDisabled("Sin Pokeballs en tu bolsa");
+        ImGui::TextDisabled("%s", txt.sinBalls);
         return;
     }
 
@@ -205,11 +199,12 @@ static void dibujarBarraModerna(float width, float height, float ratio, ImVec4 f
     ImGui::Dummy(ImVec2(width, height));
 }
 
-static void dibujarPildoraTipo(int tipoId) {
+static void dibujarPildoraTipo(int tipoId, IdiomaHUD lang) {
     if (tipoId < 0 || tipoId >= 18) return;
     const auto& meta = TIPOS_ES[tipoId];
+    const char* nom = nombreTipoLocal(tipoId, lang);
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    ImVec2 txtSz = ImGui::CalcTextSize(meta.nombre);
+    ImVec2 txtSz = ImGui::CalcTextSize(nom);
     float padX = 7.0f;
     float padY = 2.0f;
     ImVec2 p = ImGui::GetCursorScreenPos();
@@ -217,11 +212,11 @@ static void dibujarPildoraTipo(int tipoId) {
 
     ImVec4 bg(meta.color.r, meta.color.g, meta.color.b, 0.92f);
     dl->AddRectFilled(p, ImVec2(p.x + sz.x, p.y + sz.y), toU32(bg), 5.0f);
-    dl->AddText(ImVec2(p.x + padX, p.y + padY), IM_COL32(255, 255, 255, 255), meta.nombre);
+    dl->AddText(ImVec2(p.x + padX, p.y + padY), IM_COL32(255, 255, 255, 255), nom);
     ImGui::Dummy(sz);
 }
 
-static void dibujarFilaTiposCompacta(const char* mult, ImVec4 multCol, const std::vector<int>& lista) {
+static void dibujarFilaTiposCompacta(const char* mult, ImVec4 multCol, const std::vector<int>& lista, IdiomaHUD lang) {
     if (lista.empty()) return;
     ImGui::TextColored(multCol, "%-5s", mult);
     float startX = ImGui::GetCursorPosX() + 42.0f;
@@ -229,8 +224,8 @@ static void dibujarFilaTiposCompacta(const char* mult, ImVec4 multCol, const std
     ImGui::SameLine(startX);
 
     for (size_t i = 0; i < lista.size(); ++i) {
-        const auto& meta = TIPOS_ES[lista[i]];
-        float pillW = ImGui::CalcTextSize(meta.nombre).x + 16.0f;
+        const char* nom = nombreTipoLocal(lista[i], lang);
+        float pillW = ImGui::CalcTextSize(nom).x + 16.0f;
         if (i > 0) {
             if (ImGui::GetCursorPosX() + pillW > maxX) {
                 ImGui::SetCursorPosX(startX);
@@ -238,14 +233,47 @@ static void dibujarFilaTiposCompacta(const char* mult, ImVec4 multCol, const std
                 ImGui::SameLine(0.0f, 4.0f);
             }
         }
-        dibujarPildoraTipo(lista[i]);
+        dibujarPildoraTipo(lista[i], lang);
     }
+}
+
+static const char* tituloJuezLocal(const VeredictoJuez& juez, const TextosUI& txt) {
+    if (juez.perfectos == 6) return txt.juez6IV;
+    if (juez.perfectos == 5) return txt.juez5IV;
+    if (juez.perfectos == 4) return txt.juez4IV;
+    if (juez.total >= 151)   return txt.juezBueno;
+    return txt.juezNormal;
+}
+
+static void dibujarControlesMenu(IdiomaHUD lang, const TextosUI& txt) {
+    ImGui::Spacing();
+    if (ImGui::SmallButton(g_temaPurpura ? txt.temaPurpura : txt.temaEscarlata)) {
+        g_temaPurpura = !g_temaPurpura;
+    }
+    ImGui::SameLine();
+    char langBtn[24];
+    if (g_idiomaOverride < 0) {
+        std::snprintf(langBtn, sizeof(langBtn), "%s (%s)", txt.idiomaAuto, codigoIdioma(lang));
+    } else {
+        std::snprintf(langBtn, sizeof(langBtn), "Lang: %s", codigoIdioma(lang));
+    }
+    if (ImGui::SmallButton(langBtn)) {
+        g_idiomaOverride++;
+        if (g_idiomaOverride >= LANG_COUNT) g_idiomaOverride = -1;
+    }
+    ImGui::TextDisabled("%s", txt.menuAyuda);
 }
 
 static void dibujarTarjetaHUD() {
     refrescarVidaEnVivo();
     const auto& vivo = obtenerEnemigoVivo();
     bool modoMenu = InputUtil::isInputToggled();
+
+    // Auto-detectar tema Escarlata vs Purpura la primera vez que carga la partida
+    if (!g_temaAutoInit && obtenerIdiomaJuegoSV() != 0) {
+        g_temaPurpura = !esJuegoEscarlataSV();
+        g_temaAutoInit = true;
+    }
 
     // L + R (LB + RB) para ocultar o mostrar la ventana a placer en cualquier momento
     bool toggleHud =
@@ -259,7 +287,10 @@ static void dibujarTarjetaHUD() {
     bool mostrar = (g_hudVisible && vivo.detectado && vivo.enCombate) || modoMenu;
     if (!mostrar) return;
 
-    // Estilo moderno minimalista acorde a la UI de Pokemon Purpura / Escarlata
+    IdiomaHUD lang = obtenerIdiomaActivo();
+    const TextosUI& txt = obtenerTextos(lang);
+
+    // Estilo moderno minimalista acorde a la UI de Pokemon Scarlet / Violet
     ImGuiStyle& s = ImGui::GetStyle();
     s.WindowRounding   = 10.0f;
     s.WindowBorderSize = 1.0f;
@@ -310,51 +341,47 @@ static void dibujarTarjetaHUD() {
 
         if (!vivo.detectado || !vivo.enCombate) {
             ImGui::TextColored(acento, "POKEHUD PALDEA");
-            ImGui::TextDisabled("Listo. Aparecera solo al entrar en combate.");
+            ImGui::TextDisabled("%s", txt.listo);
             if (modoMenu) {
-                ImGui::Spacing();
-                if (ImGui::SmallButton(g_temaPurpura ? "Tema: Purpura" : "Tema: Escarlata")) {
-                    g_temaPurpura = !g_temaPurpura;
-                }
-                ImGui::SameLine();
-                ImGui::TextDisabled("Y: Mover | ZL+R: Salir");
+                dibujarControlesMenu(lang, txt);
             }
         } else {
-            // 1. Cabecera: Nombre, Nivel, Shiny
+            // 1. Cabecera: Nombre localizado, Nivel, Shiny
             const auto& esp = obtenerEspecie(vivo.monsNo);
+            const char* nomEspecie = obtenerNombreEspecie(vivo.monsNo, static_cast<int>(lang));
             if (vivo.shiny) {
                 ImGui::TextColored(ImVec4(0.98f, 0.82f, 0.16f, 1.0f), "[SHINY]");
                 ImGui::SameLine();
             }
             if (vivo.coreParamEncontrado) {
-                ImGui::Text("%s", esp.nombre);
+                ImGui::Text("%s", nomEspecie);
                 ImGui::SameLine();
                 ImGui::TextDisabled("#%03d", vivo.monsNo);
 
                 char nvTxt[20];
-                std::snprintf(nvTxt, sizeof(nvTxt), "Nv. %d", vivo.nivel);
+                std::snprintf(nvTxt, sizeof(nvTxt), txt.lvlFmt, vivo.nivel);
                 float nvW = ImGui::CalcTextSize(nvTxt).x;
                 ImGui::SameLine(ImGui::GetWindowWidth() - nvW - 14.0f);
                 ImGui::TextColored(acento, "%s", nvTxt);
             } else {
-                ImGui::Text("Combate activo");
+                ImGui::Text("%s", txt.combateActivo);
             }
 
-            // Tipos + Teratipo + Naturaleza
+            // Tipos + Teratipo + Naturaleza + Salvaje/Entrenador
             if (vivo.coreParamEncontrado) {
-                dibujarPildoraTipo(vivo.tipo1);
+                dibujarPildoraTipo(vivo.tipo1, lang);
                 if (vivo.tipo2 != NINGUNO && vivo.tipo2 != vivo.tipo1) {
                     ImGui::SameLine(0.0f, 5.0f);
-                    dibujarPildoraTipo(vivo.tipo2);
+                    dibujarPildoraTipo(vivo.tipo2, lang);
                 }
                 if (vivo.teraTipo >= 0 && vivo.teraTipo < 18) {
                     ImGui::SameLine(0.0f, 8.0f);
-                    ImGui::TextDisabled("Tera:");
+                    ImGui::TextDisabled("%s", txt.teraLabel);
                     ImGui::SameLine(0.0f, 4.0f);
-                    dibujarPildoraTipo(vivo.teraTipo);
+                    dibujarPildoraTipo(vivo.teraTipo, lang);
                 }
-                ImGui::TextDisabled("%s", nombreNaturalezaES(vivo.naturaleza));
-                const char* modoTag = vivo.esEntrenador ? "ENTRENADOR" : "SALVAJE";
+                ImGui::TextDisabled("%s", nombreNaturalezaLocal(vivo.naturaleza, lang));
+                const char* modoTag = vivo.esEntrenador ? txt.entrenador : txt.salvaje;
                 ImVec4 modoCol = vivo.esEntrenador
                     ? ImVec4(0.78f, 0.56f, 1.00f, 1.0f)
                     : ImVec4(0.24f, 0.90f, 0.65f, 1.0f);
@@ -365,12 +392,12 @@ static void dibujarTarjetaHUD() {
 
             ImGui::Spacing();
 
-            // 2. Vida en vivo (PS) con barra fina moderna
+            // 2. Vida en vivo con barra fina moderna
             float ratio = static_cast<float>(vivo.hpActual) / static_cast<float>(vivo.hpMax > 0 ? vivo.hpMax : 1);
             if (ratio < 0.0f) ratio = 0.0f;
             if (ratio > 1.0f) ratio = 1.0f;
 
-            ImGui::TextDisabled("PS");
+            ImGui::TextDisabled("%s", txt.hpLabel);
             char hpRight[40];
             std::snprintf(hpRight, sizeof(hpRight), "%d / %d  (%d%%)",
                           vivo.hpActual, vivo.hpMax, static_cast<int>(ratio * 100.0f));
@@ -386,16 +413,16 @@ static void dibujarTarjetaHUD() {
                 // 3. Efectividad (Debilidades / Resistencias)
                 EfectividadDefensiva ef = calcularEfectividad(vivo.tipo1, vivo.tipo2);
 
-                ImGui::TextDisabled("DEBIL CONTRA");
-                dibujarFilaTiposCompacta("x4", ImVec4(1.00f, 0.28f, 0.28f, 1.0f), ef.debil4x);
-                dibujarFilaTiposCompacta("x2", ImVec4(1.00f, 0.60f, 0.22f, 1.0f), ef.debil2x);
+                ImGui::TextDisabled("%s", txt.debilContra);
+                dibujarFilaTiposCompacta("x4", ImVec4(1.00f, 0.28f, 0.28f, 1.0f), ef.debil4x, lang);
+                dibujarFilaTiposCompacta("x2", ImVec4(1.00f, 0.60f, 0.22f, 1.0f), ef.debil2x, lang);
 
                 if (!ef.resiste05x.empty() || !ef.resiste025x.empty() || !ef.inmune0x.empty()) {
                     ImGui::Spacing();
-                    ImGui::TextDisabled("RESISTE / INMUNE");
-                    dibujarFilaTiposCompacta("x0.5",  ImVec4(0.30f, 0.85f, 0.52f, 1.0f), ef.resiste05x);
-                    dibujarFilaTiposCompacta("x0.25", ImVec4(0.24f, 0.81f, 0.95f, 1.0f), ef.resiste025x);
-                    dibujarFilaTiposCompacta("x0",    ImVec4(0.65f, 0.70f, 0.78f, 1.0f), ef.inmune0x);
+                    ImGui::TextDisabled("%s", txt.resisteInmune);
+                    dibujarFilaTiposCompacta("x0.5",  ImVec4(0.30f, 0.85f, 0.52f, 1.0f), ef.resiste05x, lang);
+                    dibujarFilaTiposCompacta("x0.25", ImVec4(0.24f, 0.81f, 0.95f, 1.0f), ef.resiste025x, lang);
+                    dibujarFilaTiposCompacta("x0",    ImVec4(0.65f, 0.70f, 0.78f, 1.0f), ef.inmune0x, lang);
                 }
 
                 ImGui::Spacing();
@@ -403,14 +430,13 @@ static void dibujarTarjetaHUD() {
 
                 // 4. IVs Reales en Grid 2 columnas x 3 filas (compacto y limpio)
                 int pct = (juez.total * 100) / 186;
-                ImGui::TextDisabled("GENETICA (IVs 0-31)");
+                ImGui::TextDisabled("%s", txt.genetica);
                 char totTxt[32];
-                std::snprintf(totTxt, sizeof(totTxt), "%d%% (%d/6 MAX)", pct, juez.perfectos);
+                std::snprintf(totTxt, sizeof(totTxt), txt.maxFmt, pct, juez.perfectos);
                 float totW = ImGui::CalcTextSize(totTxt).x;
                 ImGui::SameLine(ImGui::GetWindowWidth() - totW - 14.0f);
                 ImGui::TextColored(acento, "%s", totTxt);
 
-                static constexpr const char* CORTO[6] = {"PS ", "Atq", "Def", "AtE", "DfE", "Vel"};
                 float colW = (ImGui::GetWindowWidth() - 38.0f) * 0.5f;
                 float barW = colW - 62.0f;
 
@@ -425,7 +451,7 @@ static void dibujarTarjetaHUD() {
                         }
 
                         ImGui::BeginGroup();
-                        ImGui::TextDisabled("%s", CORTO[i]);
+                        ImGui::TextDisabled("%s", txt.stats[i]);
                         ImGui::SameLine(0.0f, 4.0f);
                         ImGui::TextColored(colBar, "%2d", iv);
                         ImGui::SameLine(0.0f, 5.0f);
@@ -441,10 +467,10 @@ static void dibujarTarjetaHUD() {
                 const auto& comp = vivo.comp;
                 bool esEntrenador = vivo.esEntrenador;
                 if (!esEntrenador) {
-                    dibujarSeccionCaptura(vivo, static_cast<int>(esp.catchRate));
+                    dibujarSeccionCaptura(vivo, static_cast<int>(esp.catchRate), lang, txt);
                 }
 
-                const char* consejoTxt = juez.titulo;
+                const char* consejoTxt = tituloJuezLocal(juez, txt);
                 ImVec4 consejoBg = juez.esPerfecto
                     ? ImVec4(0.98f, 0.80f, 0.18f, 0.22f)
                     : ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
@@ -454,37 +480,35 @@ static void dibujarTarjetaHUD() {
 
                 char consejoBuf[80];
                 if (esEntrenador) {
-                    std::snprintf(consejoBuf, sizeof(consejoBuf), "ENTRENADOR - Pokemon %d / %d",
+                    std::snprintf(consejoBuf, sizeof(consejoBuf), txt.entSlotFmt,
                                   vivo.slotActivo + 1, vivo.totalEnemigos);
                     consejoTxt = consejoBuf;
                     consejoBg = ImVec4(0.58f, 0.36f, 0.98f, 0.20f);
                     consejoTx = ImVec4(0.85f, 0.78f, 1.00f, 1.0f);
                 } else if (vivo.shiny) {
-                    std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR YA - SHINY!");
-                    consejoTxt = consejoBuf;
+                    consejoTxt = txt.shinyBanner;
                     consejoBg = ImVec4(0.98f, 0.80f, 0.18f, 0.28f);
                     consejoTx = ImVec4(1.00f, 0.88f, 0.24f, 1.0f);
                 } else if (comp.escaneado) {
                     if (!comp.tengoEspecie) {
-                        std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR - Nuevo (no lo tienes)");
-                        consejoTxt = consejoBuf;
+                        consejoTxt = txt.nuevoBanner;
                         consejoBg = ImVec4(0.16f, 0.84f, 0.56f, 0.22f);
                         consejoTx = ImVec4(0.32f, 0.96f, 0.70f, 1.0f);
                     } else {
                         int mioPct = (comp.mejorEspecieIvTotal * 100) / 186;
                         int diff = juez.total - comp.mejorEspecieIvTotal;
                         if (diff > 0) {
-                            std::snprintf(consejoBuf, sizeof(consejoBuf), "CAPTURAR - Mejor que el tuyo (+%d IV)", diff);
+                            std::snprintf(consejoBuf, sizeof(consejoBuf), txt.mejorFmt, diff);
                             consejoTxt = consejoBuf;
                             consejoBg = ImVec4(0.98f, 0.80f, 0.18f, 0.22f);
                             consejoTx = ImVec4(0.98f, 0.86f, 0.24f, 1.0f);
                         } else if (diff < 0) {
-                            std::snprintf(consejoBuf, sizeof(consejoBuf), "OMITIR - Ya tienes uno mejor (%d%% vs %d%%)", mioPct, pct);
+                            std::snprintf(consejoBuf, sizeof(consejoBuf), txt.peorFmt, mioPct, pct);
                             consejoTxt = consejoBuf;
                             consejoBg = ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
                             consejoTx = ImVec4(0.76f, 0.82f, 0.92f, 1.0f);
                         } else {
-                            std::snprintf(consejoBuf, sizeof(consejoBuf), "OMITIR - Igual que el tuyo (%d%%)", mioPct);
+                            std::snprintf(consejoBuf, sizeof(consejoBuf), txt.igualFmt, mioPct);
                             consejoTxt = consejoBuf;
                             consejoBg = ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
                             consejoTx = ImVec4(0.76f, 0.82f, 0.92f, 1.0f);
@@ -509,20 +533,14 @@ static void dibujarTarjetaHUD() {
                 ImGui::Dummy(ImVec2(bw, bh));
 
                 if (!modoMenu) {
-                    const char* hint = "L+R: Ocultar / Mostrar";
-                    float hw = ImGui::CalcTextSize(hint).x;
+                    float hw = ImGui::CalcTextSize(txt.hintToggle).x;
                     ImGui::SetCursorPosX((ImGui::GetWindowWidth() - hw) * 0.5f);
-                    ImGui::TextDisabled("%s", hint);
+                    ImGui::TextDisabled("%s", txt.hintToggle);
                 }
             }
 
             if (modoMenu) {
-                ImGui::Spacing();
-                if (ImGui::SmallButton(g_temaPurpura ? "Tema: Purpura" : "Tema: Escarlata")) {
-                    g_temaPurpura = !g_temaPurpura;
-                }
-                ImGui::SameLine();
-                ImGui::TextDisabled("Y: Mover | ZL+R: Fijar");
+                dibujarControlesMenu(lang, txt);
             }
         }
     }

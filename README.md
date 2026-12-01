@@ -1,0 +1,104 @@
+<p align="center">
+  <img src="docs/images/banner.jpg" alt="PokeHUD SV Banner" width="100%" />
+</p>
+
+<h1 align="center">PokeHUD SV</h1>
+
+<p align="center">
+  <strong>HUD nativo en tiempo real para Pokémon Escarlata & Púrpura v4.0.0 (Switch & Emuladores)</strong><br />
+  <em>Real-Time Native Battle HUD for Pokémon Scarlet & Violet v4.0.0 (Nintendo Switch & Emulators)</em>
+</p>
+
+<p align="center">
+  <a href="https://github.com/snolls/Pokedex/actions/workflows/build_switch_mod.yml">
+    <img src="https://github.com/snolls/Pokedex/actions/workflows/build_switch_mod.yml/badge.svg" alt="Build Status" />
+  </a>
+  <a href="https://github.com/snolls/Pokedex/releases">
+    <img src="https://img.shields.io/github/v/release/snolls/Pokedex?color=945cfa&label=Release" alt="Latest Release" />
+  </a>
+  <img src="https://img.shields.io/badge/Game-Scarlet%20%26%20Violet%20v4.0.0-f04740" alt="Game Version" />
+  <img src="https://img.shields.io/badge/Languages-ES%20%7C%20EN%20%7C%20FR%20%7C%20IT%20%7C%20DE-2ecc71" alt="5 Languages" />
+  <img src="https://img.shields.io/badge/Slot-subsdk8%20(Dynamic%20FPS%20OK)-3b82f6" alt="Dynamic FPS Compatible" />
+  <img src="https://img.shields.io/badge/Platform-Switch%20%7C%20Ryujinx%20%7C%20Sudachi%20%7C%20Lichii-1f2937" alt="Platforms" />
+</p>
+
+---
+
+## Vista previa en juego / In-Game Preview
+
+<p align="center">
+  <img src="docs/images/hud_ingame_preview.jpg" alt="PokeHUD SV In-Game Wild Battle Preview" width="92%" />
+</p>
+
+### Localización automática en 5 idiomas / Auto 5-Language Localization
+
+El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus9`) y adapta **los 1025 nombres de Pokémon, los 18 tipos, las 25 naturalezas, las Poké Balls y toda la interfaz** al instante (**Español, English, Français, Italiano, Deutsch**), además del tema visual (**Púrpura / Escarlata**).
+
+<p align="center">
+  <img src="docs/images/hud_multilang_preview.png" alt="PokeHUD SV Multi-Language Showcase (ES, EN, DE)" width="100%" />
+</p>
+
+---
+
+## Características principales / Features
+
+| Característica | Detalle |
+|---|---|
+| **Datos en tiempo real desde RAM** | Lee directamente las estructuras PK9 descifradas en memoria local (sin modificar la RAM del juego): especie (`#001–#1025`), nivel, naturaleza, Tera Tipo, Shiny y barra de PS en vivo. |
+| **Tabla de tipos Gen 9** | Muestra debilidades (`x4`, `x2`), resistencias (`x0.5`, `x0.25`) e inmunidades (`x0`) calculadas al instante. |
+| **IVs ocultos (0–31)** | Visualiza los 6 IVs reales en grid 2×3 con colores por rango, porcentaje total (`0–100%`), conteo de stats al `31` y acento dorado automático en Pokémon **5IV/6IV o Shiny**. |
+| **Probabilidad de captura en vivo** | Lee directamente tu **Bolsa real (`KItem`)** en RAM y calcula el `%` oficial de Gen 9 para las Poké Balls que llevas (`Poke`, `Super`, `Ultra`, `Nido`, `Malla`, `Acopio`, `Veloz T1`, `Ocaso*`, `Master`, etc.), actualizándose al instante cuando baja la vida del rival. |
+| **Comparativa contra tus 32 Cajas + Equipo** | Escanea tu colección en memoria y resume en **una sola píldora** si te conviene capturarlo (**Nuevo**, **Mejor que el tuyo (+X IV)**, **SHINY**) u **Omitir** porque ya tienes uno mejor. |
+| **Salvaje vs Entrenador** | Diferencia automáticamente combates salvajes y combates contra entrenadores/líderes de gimnasio, rastreando los 6 huecos rivales con cambio automático al debilitar o golpear otro Pokémon. |
+| **Multi-idioma automático (5 idiomas)** | Auto-detección del idioma de la partida (**ES / EN / FR / IT / DE**) + selector manual en menú (`ZL + R`). |
+| **Compatible con Dynamic FPS** | Compilado en slot **`subsdk8`** (sin `main.npdm` en el paquete de emulador) para convivir sin conflictos con Dynamic FPS (`subsdk9`). |
+
+---
+
+## Controles / Controls
+
+| Combinación | Mando Xbox / PC | Acción |
+|---|---|---|
+| **`L + R`** | **`LB + RB`** | **Ocultar o mostrar la ventana a placer** en cualquier momento (sin bloquear controles del juego). |
+| **`ZL + R`** | **`LT + RB`** | Abrir modo edición: mover posición (`Y`), cambiar tema (**Púrpura / Escarlata**) o forzar idioma (**Auto / ES / EN / FR / IT / DE**). |
+
+> Por defecto, el HUD aparece automáticamente al entrar en combate y se oculta al terminar, sin necesidad de pulsar ningún botón.
+
+---
+
+## Instalación / Installation
+
+Descarga el paquete correspondiente desde la sección [**Releases**](https://github.com/snolls/Pokedex/releases):
+
+### Emuladores (Lichii / Sudachi / Ryujinx / Yuzu)
+1. Descarga **`PokeHUD_Violet_Emulator.zip`** (Púrpura) o **`PokeHUD_Scarlet_Emulator.zip`** (Escarlata).
+2. Haz clic derecho sobre el juego en tu emulador → **Abrir ubicación de mods** (*Open Mod Data Location*).
+3. Extrae la carpeta `PokeHUD_Violet` (o `PokeHUD_Scarlet`) dentro de la carpeta de mods.
+4. Verifica en Propiedades → **Mods** que está activado (puede convivir con `Dynamic FPS v4.0.0`).
+
+### Nintendo Switch (Atmosphère)
+1. Descarga **`PokeHUD_SV_Switch_Atmosphere.zip`** (incluye ambos Title IDs: `01008F6008C5E000` y `0100A3D008C5C000`).
+2. Copia la carpeta `atmosphere` en la raíz de tu tarjeta microSD.
+3. Inicia Pokémon Escarlata o Púrpura **v4.0.0** (compatible también con v3.0.1).
+
+---
+
+## Arquitectura técnica / Technical Overview
+
+- **Toolchain**: [Hakkun](https://github.com/Martmists-GH/switch-mods) (`SDK_PAST_1300`) + Clang 20 + musl/libc++ + NVN ImGui Backend.
+- **Hooks**: `btl::BattleUnit::Setup`, `btl::BattleUnit::HpMinus`, `pml::pokepara::CoreParam::ctor2`.
+- **Lectura segura**: Toda lectura de punteros se valida previamente con `hk::svc::QueryMemory`; el descifrado PK9 (`LCG`) y el descifrado del bloque `KItem` (`SCXorShift32`, clave `0x21C9BD44`) se realizan únicamente en buffers locales en stack.
+- **Estructura del repositorio**:
+  - `mod_pokehud_es/src/main.cpp` — Inicialización del mod y hooks.
+  - `mod_pokehud_es/src/battle_reader.cpp` — Lectura PK9, deduplicación por `EC`, escaneo de 32 cajas/equipo, lectura de bolsa `KItem` y detección de idioma/versión (`MyStatus9`).
+  - `mod_pokehud_es/src/pokedex_full_es.h` — Base de datos completa (1025 Pokémon × 5 idiomas, tipos y `catchRate` oficial Gen 9).
+  - `mod_pokehud_es/src/pokedex_es.h` — Tabla defensiva de tipos Gen 9 y evaluador de IVs.
+  - `mod_pokehud_es/src/i18n.h` — Localización completa de UI, tipos, naturalezas y Poké Balls (`ES / EN / FR / IT / DE`).
+  - `mod_pokehud_es/src/ui.cpp` — HUD minimalista NVN ImGui, cálculo de captura en vivo y toggle `L + R`.
+  - `.github/workflows/build_switch_mod.yml` — Pipeline CI/CD en GitHub Actions con compilación automática y publicación de Releases en tags `v*`.
+
+---
+
+## Tags / Topics
+
+`pokemon` `pokemon-scarlet-violet` `nintendo-switch` `switch-mod` `exefs` `hakkun` `imgui` `hud` `overlay` `iv-checker` `catch-rate` `pokedex` `atmosphere` `ryujinx` `yuzu` `sudachi` `multilanguage`

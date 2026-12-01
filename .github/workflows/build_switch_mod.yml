@@ -1,9 +1,14 @@
-name: Compilar PokeHUD ES v4.0.0 (Hakkun + Clang 20)
+name: Build & Release PokeHUD SV v4.0.0 (Hakkun + Clang 20)
 
 on:
   push:
     branches: [ main ]
+    tags:
+      - 'v*'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-switch:
@@ -150,9 +155,11 @@ jobs:
       - name: Empaquetar para Emulador (compatible con Dynamic FPS) y Switch Real
         run: |
           REPO_DIR="$PWD"
-          mkdir -p "$REPO_DIR/dist_purpura/PokeHUD_Purpura/exefs" "$REPO_DIR/dist_purpura/PokeHUD_Purpura/romfs/shaders"
+          mkdir -p "$REPO_DIR/dist_purpura/PokeHUD_Violet/exefs" "$REPO_DIR/dist_purpura/PokeHUD_Violet/romfs/shaders"
+          mkdir -p "$REPO_DIR/dist_escarlata/PokeHUD_Scarlet/exefs" "$REPO_DIR/dist_escarlata/PokeHUD_Scarlet/romfs/shaders"
           mkdir -p "$REPO_DIR/dist_switch/atmosphere/contents/01008F6008C5E000/exefs" "$REPO_DIR/dist_switch/atmosphere/contents/01008F6008C5E000/romfs/shaders"
           mkdir -p "$REPO_DIR/dist_switch/atmosphere/contents/0100A3D008C5C000/exefs" "$REPO_DIR/dist_switch/atmosphere/contents/0100A3D008C5C000/romfs/shaders"
+          mkdir -p "$REPO_DIR/release_zips"
 
           find /tmp/switch-mods/build -maxdepth 5 -type f \( -name "subsdk8" -o -name "main.npdm" -o -name "imgui.bin" \)
 
@@ -162,11 +169,17 @@ jobs:
           SCARLET_NPDM=$(find /tmp/switch-mods/build -path "*Scarlet*" -name "main.npdm" | head -n 1 || true)
           IMGUI_BIN=$(find /tmp/switch-mods -name "imgui.bin" | head -n 1 || true)
 
-          # Emulador: SOLO subsdk8 + imgui.bin (sin main.npdm para no pisar Dynamic FPS)
-          cp "$VIOLET_SUB" "$REPO_DIR/dist_purpura/PokeHUD_Purpura/exefs/subsdk8"
-          if [ -n "$IMGUI_BIN" ]; then cp "$IMGUI_BIN" "$REPO_DIR/dist_purpura/PokeHUD_Purpura/romfs/shaders/imgui.bin"; fi
+          # Emulador Violet (SOLO subsdk8 + imgui.bin, sin main.npdm para coexistir con Dynamic FPS)
+          cp "$VIOLET_SUB" "$REPO_DIR/dist_purpura/PokeHUD_Violet/exefs/subsdk8"
+          if [ -n "$IMGUI_BIN" ]; then cp "$IMGUI_BIN" "$REPO_DIR/dist_purpura/PokeHUD_Violet/romfs/shaders/imgui.bin"; fi
 
-          # Switch Real (Atmosphere)
+          # Emulador Scarlet
+          if [ -n "$SCARLET_SUB" ]; then
+            cp "$SCARLET_SUB" "$REPO_DIR/dist_escarlata/PokeHUD_Scarlet/exefs/subsdk8"
+            if [ -n "$IMGUI_BIN" ]; then cp "$IMGUI_BIN" "$REPO_DIR/dist_escarlata/PokeHUD_Scarlet/romfs/shaders/imgui.bin"; fi
+          fi
+
+          # Switch Real (Atmosphere - ambas versiones)
           cp "$VIOLET_SUB" "$REPO_DIR/dist_switch/atmosphere/contents/01008F6008C5E000/exefs/subsdk8"
           if [ -n "$VIOLET_NPDM" ]; then cp "$VIOLET_NPDM" "$REPO_DIR/dist_switch/atmosphere/contents/01008F6008C5E000/exefs/main.npdm"; fi
           if [ -n "$IMGUI_BIN" ]; then cp "$IMGUI_BIN" "$REPO_DIR/dist_switch/atmosphere/contents/01008F6008C5E000/romfs/shaders/imgui.bin"; fi
@@ -177,7 +190,15 @@ jobs:
             if [ -n "$IMGUI_BIN" ]; then cp "$IMGUI_BIN" "$REPO_DIR/dist_switch/atmosphere/contents/0100A3D008C5C000/romfs/shaders/imgui.bin"; fi
           fi
 
-          ls -laR "$REPO_DIR/dist_purpura" "$REPO_DIR/dist_switch"
+          # Zips limpios para GitHub Release
+          sudo apt-get install -y zip >/dev/null 2>&1 || true
+          (cd "$REPO_DIR/dist_purpura"   && zip -r "$REPO_DIR/release_zips/PokeHUD_Violet_Emulator.zip" .)
+          if [ -n "$SCARLET_SUB" ]; then
+            (cd "$REPO_DIR/dist_escarlata" && zip -r "$REPO_DIR/release_zips/PokeHUD_Scarlet_Emulator.zip" .)
+          fi
+          (cd "$REPO_DIR/dist_switch"    && zip -r "$REPO_DIR/release_zips/PokeHUD_SV_Switch_Atmosphere.zip" .)
+
+          ls -laR "$REPO_DIR/release_zips"
 
       - name: Subir PokeHUD_Purpura_Emulador
         uses: actions/upload-artifact@v4
@@ -185,8 +206,44 @@ jobs:
           name: PokeHUD_Purpura_Emulador
           path: dist_purpura
 
+      - name: Subir PokeHUD_Escarlata_Emulador
+        uses: actions/upload-artifact@v4
+        with:
+          name: PokeHUD_Escarlata_Emulador
+          path: dist_escarlata
+
       - name: Subir PokeHUD_ES_Switch_Atmosphere
         uses: actions/upload-artifact@v4
         with:
           name: PokeHUD_ES_Switch_Atmosphere
           path: dist_switch
+
+      - name: Publicar GitHub Release (en tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "PokeHUD SV ${{ github.ref_name }}"
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          body: |
+            ## PokeHUD SV ${{ github.ref_name }} — Real-Time Battle HUD (v4.0.0)
+
+            Native in-game HUD mod for **Pokemon Scarlet** (`0100A3D008C5C000`) & **Pokemon Violet** (`01008F6008C5E000`) v4.0.0.
+            Coexists cleanly with **Dynamic FPS** (`subsdk8` slot).
+
+            ### Highlights
+            - **5-Language Auto-Localization**: Automatically matches your game language (**ES / EN / FR / IT / DE**) directly from RAM (all 1025 species, types, natures, Poke Balls, and UI labels), with manual override in `ZL+R` menu.
+            - **Auto Theme Detection**: Purple accent for Violet, Red accent for Scarlet, Gold for 5IV/6IV or Shiny.
+            - **Live Battle Telemetry**: Species, level, Tera Type, nature, real-time HP bar, weaknesses (`x4`/`x2`), resistances/immunities (`x0.5`/`x0.25`/`x0`), and true hidden IVs (`0-31`).
+            - **Wild vs Trainer Auto-Detection**: Tracks full enemy trainer teams (`1/N`, auto-switching on KO/hit) and shows capture tools on wild encounters.
+            - **Live Catch Rate Calculator (Your Real Bag)**: Reads your actual Poke Balls (`KItem`) in RAM and recalculates official Gen 9 catch probabilities live as HP drops.
+            - **Smart Collection Verdict**: Scans all 32 PC Boxes + active party in RAM to tell you in one glance whether to **CATCH** (New / Better IVs / Shiny) or **SKIP** (you already own a better one).
+            - **On-Demand Toggle**: Press **`L + R`** anytime to hide or show the HUD without blocking controls.
+
+            ### Downloads
+            - **`PokeHUD_Violet_Emulator.zip`** — Ready for Ryujinx / Sudachi / Yuzu / Lichii (Pokemon Violet v4.0.0, compatible with Dynamic FPS).
+            - **`PokeHUD_Scarlet_Emulator.zip`** — Ready for Ryujinx / Sudachi / Yuzu / Lichii (Pokemon Scarlet v4.0.0, compatible with Dynamic FPS).
+            - **`PokeHUD_SV_Switch_Atmosphere.zip`** — Ready for modded Nintendo Switch (Atmosphere, both Violet & Scarlet included).
+          files: |
+            release_zips/*.zip
