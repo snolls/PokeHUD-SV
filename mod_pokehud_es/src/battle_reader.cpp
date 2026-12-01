@@ -253,7 +253,9 @@ static bool intentarDecodificarPK9(const uint8_t* corePtr, const uint8_t* calcPt
     g_vivo.naturaleza = nature;
     g_lastDecodedTidSid = tidSid;
     g_lastDecodedEc = ec;
-    g_lastDecodedHasOt = (readU16(blockD + 0x00) != 0);
+    uint16_t ot0 = readU16(blockD + 0x00);
+    uint16_t ot1 = readU16(blockD + 0x02);
+    g_lastDecodedHasOt = (ot0 >= 0x0020u && ot0 < 0xFF00u) && (ot1 == 0 || (ot1 >= 0x0020u && ot1 < 0xFF00u));
     uint32_t tx = (tidSid >> 16) ^ (tidSid & 0xFFFFu);
     uint32_t px = (pid >> 16) ^ (pid & 0xFFFFu);
     g_vivo.shiny = ((tx ^ px) < 16u);
@@ -967,8 +969,18 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
 
     g_vivo.hpActual = hpCur >= 0 ? hpCur : 0;
 
-    // Salvaje = 1 unico enemigo real (tras deduplicar BtlServer/BtlClient por EC); Entrenador = >1 enemigos distintos
-    g_vivo.esEntrenador = (slot > 0);
+    // Detectar Entrenador incluso con 1 solo Pokemon:
+    // 1) Mas de 1 enemigo distinto (slot > 0)
+    // 2) Los 6 IVs identicos (<31): en SV trdata_array asigna IVs uniformes (0,5,10,15,20,25) a entrenadores NPC (prob. salvaje: 1/33M)
+    // 3) Nombre de Entrenador Original (OT) valido en blockD+0x00 (salvajes tienen OT vacio)
+    bool ivsUniformesEntrenador =
+        (g_vivo.ivs[0] < 31) &&
+        (g_vivo.ivs[0] == g_vivo.ivs[1]) &&
+        (g_vivo.ivs[1] == g_vivo.ivs[2]) &&
+        (g_vivo.ivs[2] == g_vivo.ivs[3]) &&
+        (g_vivo.ivs[3] == g_vivo.ivs[4]) &&
+        (g_vivo.ivs[4] == g_vivo.ivs[5]);
+    g_vivo.esEntrenador = (slot > 0) || ivsUniformesEntrenador || g_lastDecodedHasOt;
 
     compararContraColeccion(unit);
     leerBolsaPokeballsSV(g_vivo.bolsa);
