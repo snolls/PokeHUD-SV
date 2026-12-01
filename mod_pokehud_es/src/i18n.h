@@ -159,6 +159,13 @@ struct TextosUI {
     const char* temaEscarlata;
     const char* idiomaAuto;
     const char* menuAyuda;
+    const char* mejorCounter;
+    const char* tuEquipo;
+    const char* sinEquipo;
+    const char* resisteTag;
+    const char* inmuneTag;
+    const char* riesgoTag;
+    const char* neutroTag;
 };
 
 inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
@@ -196,7 +203,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Tema: Purpura",
             "Tema: Escarlata",
             "Auto",
-            "Y: Mover | ZL+R: Fijar"
+            "Y: Mover | ZL+R: Fijar",
+            "MEJOR EN TU EQUIPO",
+            "Tu equipo",
+            "Sin equipo disponible",
+            "Resiste",
+            "Inmune",
+            "Riesgo",
+            "Neutro"
         },
         // 1: EN (English)
         {
@@ -231,7 +245,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Theme: Violet",
             "Theme: Scarlet",
             "Auto",
-            "Y: Move | ZL+R: Lock"
+            "Y: Move | ZL+R: Lock",
+            "BEST TEAM COUNTER",
+            "Your party",
+            "No party alive",
+            "Resists",
+            "Immune",
+            "Weak",
+            "Neutral"
         },
         // 2: FR (Francais)
         {
@@ -266,7 +287,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Theme: Violet",
             "Theme: Ecarlate",
             "Auto",
-            "Y: Depl. | ZL+R: Fixer"
+            "Y: Depl. | ZL+R: Fixer",
+            "MEILLEUR CONTRE",
+            "Ton equipe",
+            "Aucun Pokemon dispo",
+            "Resiste",
+            "Immune",
+            "Risque",
+            "Neutre"
         },
         // 3: IT (Italiano)
         {
@@ -301,7 +329,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Tema: Violetto",
             "Tema: Scarlatto",
             "Auto",
-            "Y: Sposta | ZL+R: Blocca"
+            "Y: Sposta | ZL+R: Blocca",
+            "MIGLIOR COUNTER",
+            "Tua squadra",
+            "Nessun Pokemon vivo",
+            "Resiste",
+            "Immune",
+            "Rischio",
+            "Neutro"
         },
         // 4: DE (Deutsch)
         {
@@ -336,7 +371,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Design: Purpur",
             "Design: Karmesin",
             "Auto",
-            "Y: Beweg. | ZL+R: Fix"
+            "Y: Beweg. | ZL+R: Fix",
+            "BESTER KONTER",
+            "Dein Team",
+            "Kein Pokemon bereit",
+            "Resistent",
+            "Immun",
+            "Gefahr",
+            "Neutral"
         }
     };
     int l = static_cast<int>(lang);

@@ -33,6 +33,13 @@ struct SlotEnemigo {
     bool valido = false;
 };
 
+struct SlotAliado {
+    ResumenPK9 resumen{};
+    MiembroAliado info{};
+    btl::BattleUnit* unit = nullptr;
+    btl::BattleUnit* unitAlt = nullptr;
+};
+
 static DatosEnemigoVivo g_vivo;
 static btl::BattleUnit* g_enemyUnit = nullptr;
 static btl::MainModule* g_lastMainModule = nullptr;
@@ -44,7 +51,7 @@ static bool g_lastDecodedHasOt = false;
 static bool g_vistoEnemigoEnCombate = false;
 static SlotEnemigo g_enemyTeam[6] = {};
 static int g_enemyTeamCount = 0;
-static ResumenPK9 g_allyTeam[6] = {};
+static SlotAliado g_allyTeam[6] = {};
 static int g_allyTeamCount = 0;
 static int g_activeSlot = 0;
 static int g_framesZeroHp = 0;
@@ -587,8 +594,8 @@ static void compararContraColeccion(btl::BattleUnit* enemyUnit) {
 
     // 2. Escanear tu Equipo capturado durante Setup (100% garantizado incluso antes de poblar pokecon)
     for (int i = 0; i < g_allyTeamCount; ++i) {
-        if (g_allyTeam[i].monsNo >= 1) {
-            agregarSiNuevo(g_allyTeam[i]);
+        if (g_allyTeam[i].resumen.monsNo >= 1) {
+            agregarSiNuevo(g_allyTeam[i].resumen);
         }
     }
 
@@ -762,6 +769,35 @@ static void leerBolsaPokeballsSV(BolsaPokeballs& out) {
     }
 }
 
+static void sincronizarEquipoAliado() {
+    g_vivo.equipoAliadoCount = g_allyTeamCount;
+    for (int i = 0; i < g_allyTeamCount && i < 6; ++i) {
+        auto& slot = g_allyTeam[i];
+        int hp = slot.info.hpActual;
+        int hpMax = slot.info.hpMax;
+        auto leerUnidad = [&](btl::BattleUnit* u) {
+            if (u && isReadable(reinterpret_cast<uintptr_t>(u), 0x60)) {
+                auto& f = u->impl()->fields;
+                if (f.hpMax > 0 && f.hpMax <= 9999 && f.hp >= 0 && f.hp <= f.hpMax) {
+                    hpMax = f.hpMax;
+                    if (f.hp < hp || hp == 0) hp = f.hp;
+                }
+            }
+        };
+        if (slot.unit && isReadable(reinterpret_cast<uintptr_t>(slot.unit), 0x60)) {
+            auto& f = slot.unit->impl()->fields;
+            if (f.hpMax > 0 && f.hpMax <= 9999 && f.hp >= 0 && f.hp <= f.hpMax) {
+                hpMax = f.hpMax;
+                hp = f.hp;
+            }
+        }
+        leerUnidad(slot.unitAlt);
+        slot.info.hpActual = hp;
+        slot.info.hpMax = hpMax;
+        g_vivo.equipoAliado[i] = slot.info;
+    }
+}
+
 static void activarSlotEnemigo(int slot) {
     if (slot < 0 || slot >= 6 || !g_enemyTeam[slot].valido) return;
     g_activeSlot = slot;
@@ -780,12 +816,13 @@ static void activarSlotEnemigo(int slot) {
             g_vivo.hpActual = f.hp >= 0 ? f.hp : 0;
         }
     }
+    sincronizarEquipoAliado();
 }
 
 static void resetearEquipoEnemigo() {
     for (int i = 0; i < 6; ++i) {
         g_enemyTeam[i] = SlotEnemigo{};
-        g_allyTeam[i] = ResumenPK9{};
+        g_allyTeam[i] = SlotAliado{};
     }
     g_enemyTeamCount = 0;
     g_allyTeamCount = 0;
@@ -794,6 +831,7 @@ static void resetearEquipoEnemigo() {
     g_vistoEnemigoEnCombate = false;
     g_vivo.enCombate = false;
     g_vivo.detectado = false;
+    g_vivo.equipoAliadoCount = 0;
 }
 
 static bool esUnidadAliada(btl::BattleUnit* unit) {
@@ -832,6 +870,7 @@ static bool esUnidadAliada(btl::BattleUnit* unit) {
 static void registrarAliadoDelJugador(btl::BattleUnit* allyUnit, void* setupParam) {
     if (!isReadable(reinterpret_cast<uintptr_t>(allyUnit), 0x60)) return;
     short hpMax = allyUnit->impl()->fields.hpMax;
+    short hpCur = allyUnit->impl()->fields.hp;
     if (hpMax <= 0) return;
 
     DatosEnemigoVivo backup = g_vivo;
@@ -843,25 +882,39 @@ static void registrarAliadoDelJugador(btl::BattleUnit* allyUnit, void* setupPara
             g_playerTidSid = g_lastDecodedTidSid;
         }
         if (g_lastDecodedEc != 0 && g_vivo.monsNo >= 1) {
-            bool dup = false;
+            int dupIdx = -1;
             for (int i = 0; i < g_allyTeamCount; ++i) {
-                if (g_allyTeam[i].ec == g_lastDecodedEc) { dup = true; break; }
+                if (g_allyTeam[i].resumen.ec == g_lastDecodedEc) { dupIdx = i; break; }
             }
-            if (!dup && g_allyTeamCount < 6) {
+            if (dupIdx >= 0) {
+                if (g_allyTeam[dupIdx].unit != allyUnit) {
+                    g_allyTeam[dupIdx].unitAlt = allyUnit;
+                }
+            } else if (g_allyTeamCount < 6) {
                 int tot = 0, p31 = 0;
                 for (int k = 0; k < 6; ++k) {
                     tot += g_vivo.ivs[k];
                     if (g_vivo.ivs[k] == 31) ++p31;
                 }
-                g_allyTeam[g_allyTeamCount].ec      = g_lastDecodedEc;
-                g_allyTeam[g_allyTeamCount].monsNo  = g_vivo.monsNo;
-                g_allyTeam[g_allyTeamCount].ivTotal = tot;
-                g_allyTeam[g_allyTeamCount].perf31  = p31;
+                auto& s = g_allyTeam[g_allyTeamCount];
+                s.resumen.ec      = g_lastDecodedEc;
+                s.resumen.monsNo  = g_vivo.monsNo;
+                s.resumen.ivTotal = tot;
+                s.resumen.perf31  = p31;
+                s.info.monsNo     = g_vivo.monsNo;
+                s.info.nivel      = g_vivo.nivel;
+                s.info.tipo1      = g_vivo.tipo1;
+                s.info.tipo2      = g_vivo.tipo2;
+                s.info.hpMax      = hpMax;
+                s.info.hpActual   = hpCur >= 0 ? hpCur : 0;
+                s.unit            = allyUnit;
+                s.unitAlt         = nullptr;
                 g_allyTeamCount++;
             }
         }
     }
     g_vivo = backup;
+    sincronizarEquipoAliado();
 }
 
 static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
@@ -939,7 +992,7 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
     }
     if (g_lastDecodedEc != 0) {
         for (int i = 0; i < g_allyTeamCount; ++i) {
-            if (g_allyTeam[i].ec == g_lastDecodedEc) {
+            if (g_allyTeam[i].resumen.ec == g_lastDecodedEc) {
                 g_vivo = backup;
                 return;
             }
@@ -1027,6 +1080,7 @@ void refrescarVidaEnVivo() {
     if (f.hpMax > 0 && f.hpMax <= 9999 && f.hp >= 0 && f.hp <= f.hpMax) {
         g_vivo.hpMax = f.hpMax;
         g_vivo.hpActual = f.hp;
+        sincronizarEquipoAliado();
 
         static int s_bagTick = 0;
         if (!g_vivo.esEntrenador && (++s_bagTick >= 120)) {

@@ -73,6 +73,15 @@ struct EfectividadDefensiva {
     std::vector<int> inmune0x;
 };
 
+inline float multiplicadorTipo(int atk, int def1, int def2) {
+    if (atk < 0 || atk >= 18 || def1 < 0 || def1 >= 18) return 1.0f;
+    float m1 = static_cast<float>(MATRIZ_TIPOS[atk][def1]) * 0.5f;
+    float m2 = (def2 >= 0 && def2 < 18 && def2 != def1)
+        ? (static_cast<float>(MATRIZ_TIPOS[atk][def2]) * 0.5f)
+        : 1.0f;
+    return m1 * m2;
+}
+
 inline EfectividadDefensiva calcularEfectividad(int tipo1, int tipo2) {
     EfectividadDefensiva res;
     if (tipo1 < 0 || tipo1 >= 18) return res;

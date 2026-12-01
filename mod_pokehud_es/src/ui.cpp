@@ -184,6 +184,140 @@ static void dibujarSeccionCaptura(const DatosEnemigoVivo& vivo, int catchRate, I
     ImGui::Dummy(ImVec2(fullW, filas * rowH));
 }
 
+static void dibujarMejorCounterEquipo(const DatosEnemigoVivo& vivo, IdiomaHUD lang, const TextosUI& txt) {
+    struct CandidatoCounter {
+        int monsNo;
+        int nivel;
+        float bestOff;
+        float worstDef;
+        float score;
+    };
+
+    CandidatoCounter cand[6];
+    int n = 0;
+
+    for (int i = 0; i < vivo.equipoAliadoCount && i < 6; ++i) {
+        const auto& a = vivo.equipoAliado[i];
+        if (a.monsNo < 1 || a.hpActual <= 0) continue; // ignorar debilitados
+
+        float off1 = multiplicadorTipo(a.tipo1, vivo.tipo1, vivo.tipo2);
+        float off2 = (a.tipo2 >= 0 && a.tipo2 != a.tipo1)
+            ? multiplicadorTipo(a.tipo2, vivo.tipo1, vivo.tipo2)
+            : 0.0f;
+        float bestOff = off1 > off2 ? off1 : off2;
+
+        float def1 = multiplicadorTipo(vivo.tipo1, a.tipo1, a.tipo2);
+        float def2 = (vivo.tipo2 >= 0 && vivo.tipo2 != vivo.tipo1)
+            ? multiplicadorTipo(vivo.tipo2, a.tipo1, a.tipo2)
+            : 0.0f;
+        float worstDef = def1 > def2 ? def1 : def2;
+
+        float sc = 0.0f;
+        if (bestOff >= 3.9f)      sc += 120.0f;
+        else if (bestOff >= 1.9f) sc += 75.0f;
+        else if (bestOff >= 0.9f) sc += 25.0f;
+        else if (bestOff >= 0.4f) sc -= 15.0f;
+        else if (bestOff > 0.01f) sc -= 30.0f;
+        else                      sc -= 50.0f;
+
+        if (worstDef < 0.01f)      sc += 45.0f;
+        else if (worstDef <= 0.3f) sc += 35.0f;
+        else if (worstDef <= 0.6f) sc += 25.0f;
+        else if (worstDef >= 3.9f) sc -= 60.0f;
+        else if (worstDef >= 1.9f) sc -= 30.0f;
+
+        float hpRatio = a.hpMax > 0 ? (static_cast<float>(a.hpActual) / static_cast<float>(a.hpMax)) : 1.0f;
+        sc += static_cast<float>(a.nivel) * 0.4f + hpRatio * 8.0f;
+
+        cand[n].monsNo   = a.monsNo;
+        cand[n].nivel    = a.nivel;
+        cand[n].bestOff  = bestOff;
+        cand[n].worstDef = worstDef;
+        cand[n].score    = sc;
+        ++n;
+    }
+
+    // Ordenar mejor counter primero
+    for (int i = 0; i < n; ++i) {
+        for (int j = i + 1; j < n; ++j) {
+            if (cand[j].score > cand[i].score) {
+                CandidatoCounter tmp = cand[i];
+                cand[i] = cand[j];
+                cand[j] = tmp;
+            }
+        }
+    }
+
+    ImGui::TextDisabled("%s", txt.mejorCounter);
+    float subW = ImGui::CalcTextSize(txt.tuEquipo).x;
+    ImGui::SameLine(ImGui::GetWindowWidth() - subW - 14.0f);
+    ImGui::TextDisabled("%s", txt.tuEquipo);
+
+    if (n == 0) {
+        ImGui::TextDisabled("%s", txt.sinEquipo);
+        return;
+    }
+
+    int mostrar = n < 2 ? n : 2;
+    float fullW = ImGui::GetWindowWidth() - 28.0f;
+    float rowH = 24.0f;
+    float rowGap = 4.0f;
+    ImVec2 origin = ImGui::GetCursorScreenPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+
+    for (int i = 0; i < mostrar; ++i) {
+        float y = origin.y + i * (rowH + rowGap);
+        ImU32 bgCol = (i == 0) ? IM_COL32(42, 214, 132, 34) : IM_COL32(255, 255, 255, 14);
+        dl->AddRectFilled(ImVec2(origin.x, y), ImVec2(origin.x + fullW, y + rowH), bgCol, 6.0f);
+        if (i == 0) {
+            dl->AddRectFilled(ImVec2(origin.x, y + 3.0f), ImVec2(origin.x + 3.0f, y + rowH - 3.0f), IM_COL32(52, 232, 148, 255), 1.5f);
+        }
+
+        const char* nom = obtenerNombreEspecie(cand[i].monsNo, static_cast<int>(lang));
+        char leftTxt[48];
+        std::snprintf(leftTxt, sizeof(leftTxt), "#%d %s", i + 1, nom);
+        ImU32 leftCol = (i == 0) ? IM_COL32(246, 250, 255, 255) : IM_COL32(198, 208, 224, 255);
+        dl->AddText(ImVec2(origin.x + 8.0f, y + 5.0f), leftCol, leftTxt);
+
+        char nvTxt[16];
+        std::snprintf(nvTxt, sizeof(nvTxt), txt.lvlFmt, cand[i].nivel);
+        float leftW = ImGui::CalcTextSize(leftTxt).x;
+        dl->AddText(ImVec2(origin.x + 8.0f + leftW + 6.0f, y + 5.0f), IM_COL32(142, 156, 180, 255), nvTxt);
+
+        // Etiqueta tactica derecha (ej: "x2 Resiste" o "x4" o "x1 Inmune")
+        const char* offTxt = "x1";
+        if (cand[i].bestOff >= 3.9f)      offTxt = "x4";
+        else if (cand[i].bestOff >= 1.9f) offTxt = "x2";
+        else if (cand[i].bestOff < 0.01f) offTxt = "x0";
+        else if (cand[i].bestOff <= 0.3f) offTxt = "x0.25";
+        else if (cand[i].bestOff <= 0.6f) offTxt = "x0.5";
+
+        const char* defTxt = txt.neutroTag;
+        if (cand[i].worstDef < 0.01f)      defTxt = txt.inmuneTag;
+        else if (cand[i].worstDef <= 0.6f) defTxt = txt.resisteTag;
+        else if (cand[i].worstDef >= 1.9f) defTxt = txt.riesgoTag;
+
+        char rightTxt[36];
+        std::snprintf(rightTxt, sizeof(rightTxt), "%s %s", offTxt, defTxt);
+        float rightW = ImGui::CalcTextSize(rightTxt).x;
+
+        ImU32 rightCol = IM_COL32(168, 182, 206, 255);
+        if (cand[i].bestOff >= 1.9f && cand[i].worstDef <= 1.1f) {
+            rightCol = IM_COL32(52, 232, 148, 255); // Super eficaz y seguro
+        } else if (cand[i].bestOff >= 1.9f) {
+            rightCol = IM_COL32(250, 208, 48, 255);  // Super eficaz pero recibe dano
+        } else if (cand[i].worstDef >= 1.9f) {
+            rightCol = IM_COL32(244, 108, 108, 255); // Debil ante rival
+        } else if (cand[i].worstDef <= 0.6f) {
+            rightCol = IM_COL32(92, 198, 250, 255);  // Buen tanque defensivo
+        }
+
+        dl->AddText(ImVec2(origin.x + fullW - rightW - 8.0f, y + 5.0f), rightCol, rightTxt);
+    }
+
+    ImGui::Dummy(ImVec2(fullW, mostrar * rowH + (mostrar - 1) * rowGap));
+}
+
 static void dibujarBarraModerna(float width, float height, float ratio, ImVec4 fillCol) {
     if (ratio < 0.0f) ratio = 0.0f;
     if (ratio > 1.0f) ratio = 1.0f;
@@ -299,11 +433,11 @@ static void dibujarTarjetaHUD() {
 
     VeredictoJuez juez = evaluarJuez(vivo.ivs);
 
-    // Color de acento: Dorado si es 5IV/6IV o Shiny; Violeta (Purpura) o Rojo (Escarlata)
+    // Color de acento: Dorado si es salvaje 5IV/6IV o Shiny; Violeta (Purpura) o Rojo (Escarlata)
     ImVec4 acento = g_temaPurpura
         ? ImVec4(0.58f, 0.36f, 0.98f, 1.0f)
         : ImVec4(0.94f, 0.28f, 0.25f, 1.0f);
-    if (vivo.coreParamEncontrado && (juez.esPerfecto || vivo.shiny)) {
+    if (vivo.coreParamEncontrado && !vivo.esEntrenador && (juez.esPerfecto || vivo.shiny)) {
         acento = ImVec4(0.98f, 0.80f, 0.18f, 1.0f);
     }
 
@@ -428,45 +562,47 @@ static void dibujarTarjetaHUD() {
                 ImGui::Spacing();
                 ImGui::Separator();
 
-                // 4. IVs Reales en Grid 2 columnas x 3 filas (compacto y limpio)
-                int pct = (juez.total * 100) / 186;
-                ImGui::TextDisabled("%s", txt.genetica);
-                char totTxt[32];
-                std::snprintf(totTxt, sizeof(totTxt), txt.maxFmt, pct, juez.perfectos);
-                float totW = ImGui::CalcTextSize(totTxt).x;
-                ImGui::SameLine(ImGui::GetWindowWidth() - totW - 14.0f);
-                ImGui::TextColored(acento, "%s", totTxt);
-
-                float colW = (ImGui::GetWindowWidth() - 38.0f) * 0.5f;
-                float barW = colW - 62.0f;
-
-                for (int row = 0; row < 3; ++row) {
-                    for (int col = 0; col < 2; ++col) {
-                        int i = row + col * 3;
-                        int iv = vivo.ivs[i];
-                        ImVec4 colBar = colorIV(iv);
-
-                        if (col == 1) {
-                            ImGui::SameLine(14.0f + colW + 10.0f);
-                        }
-
-                        ImGui::BeginGroup();
-                        ImGui::TextDisabled("%s", txt.stats[i]);
-                        ImGui::SameLine(0.0f, 4.0f);
-                        ImGui::TextColored(colBar, "%2d", iv);
-                        ImGui::SameLine(0.0f, 5.0f);
-                        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 4.0f);
-                        dibujarBarraModerna(barW, 5.0f, static_cast<float>(iv) / 31.0f, colBar);
-                        ImGui::EndGroup();
-                    }
-                }
-
-                ImGui::Spacing();
-
-                // 5. Probabilidad de captura en vivo (solo salvajes) + Veredicto simple
                 const auto& comp = vivo.comp;
                 bool esEntrenador = vivo.esEntrenador;
-                if (!esEntrenador) {
+                int pct = (juez.total * 100) / 186;
+
+                if (esEntrenador) {
+                    // 4A. Entrenador: ocultar IVs y mostrar mejor counter vivo de tu equipo
+                    dibujarMejorCounterEquipo(vivo, lang, txt);
+                } else {
+                    // 4B. Salvaje: IVs reales en Grid 2x3 + probabilidad de captura en vivo
+                    ImGui::TextDisabled("%s", txt.genetica);
+                    char totTxt[32];
+                    std::snprintf(totTxt, sizeof(totTxt), txt.maxFmt, pct, juez.perfectos);
+                    float totW = ImGui::CalcTextSize(totTxt).x;
+                    ImGui::SameLine(ImGui::GetWindowWidth() - totW - 14.0f);
+                    ImGui::TextColored(acento, "%s", totTxt);
+
+                    float colW = (ImGui::GetWindowWidth() - 38.0f) * 0.5f;
+                    float barW = colW - 62.0f;
+
+                    for (int row = 0; row < 3; ++row) {
+                        for (int col = 0; col < 2; ++col) {
+                            int i = row + col * 3;
+                            int iv = vivo.ivs[i];
+                            ImVec4 colBar = colorIV(iv);
+
+                            if (col == 1) {
+                                ImGui::SameLine(14.0f + colW + 10.0f);
+                            }
+
+                            ImGui::BeginGroup();
+                            ImGui::TextDisabled("%s", txt.stats[i]);
+                            ImGui::SameLine(0.0f, 4.0f);
+                            ImGui::TextColored(colBar, "%2d", iv);
+                            ImGui::SameLine(0.0f, 5.0f);
+                            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 4.0f);
+                            dibujarBarraModerna(barW, 5.0f, static_cast<float>(iv) / 31.0f, colBar);
+                            ImGui::EndGroup();
+                        }
+                    }
+
+                    ImGui::Spacing();
                     dibujarSeccionCaptura(vivo, static_cast<int>(esp.catchRate), lang, txt);
                 }
 

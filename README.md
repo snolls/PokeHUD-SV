@@ -30,6 +30,16 @@
   <img src="docs/images/hud_ingame_preview.jpg" alt="PokeHUD SV In-Game Wild Battle Preview" width="92%" />
 </p>
 
+### Modo Salvaje vs Modo Entrenador / Wild vs Trainer Mode
+
+El HUD adapta automáticamente su contenido según el tipo de combate:
+- **Salvaje (`SALVAJE`)**: muestra IVs ocultos (`0–31`), probabilidad de captura en vivo con las Poké Balls de tu bolsa y veredicto frente a tus 32 cajas + equipo.
+- **Entrenador (`ENTRENADOR`)**: oculta los IVs (no capturable) y muestra **`MEJOR EN TU EQUIPO`**, analizando en tiempo real los tipos ofensivos/defensivos, nivel y PS vivos de tus 6 Pokémon para recomendarte tus 2 mejores counters.
+
+<p align="center">
+  <img src="docs/images/hud_wild_vs_trainer.png" alt="PokeHUD SV Wild vs Trainer Mode Comparison" width="88%" />
+</p>
+
 ### Localización automática en 5 idiomas / Auto 5-Language Localization
 
 El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus9`) y adapta **los 1025 nombres de Pokémon, los 18 tipos, las 25 naturalezas, las Poké Balls y toda la interfaz** al instante (**Español, English, Français, Italiano, Deutsch**), además del tema visual (**Púrpura / Escarlata**).
@@ -49,7 +59,7 @@ El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus
 | **IVs ocultos (0–31)** | Visualiza los 6 IVs reales en grid 2×3 con colores por rango, porcentaje total (`0–100%`), conteo de stats al `31` y acento dorado automático en Pokémon **5IV/6IV o Shiny**. |
 | **Probabilidad de captura en vivo** | Lee directamente tu **Bolsa real (`KItem`)** en RAM y calcula el `%` oficial de Gen 9 para las Poké Balls que llevas (`Poke`, `Super`, `Ultra`, `Nido`, `Malla`, `Acopio`, `Veloz T1`, `Ocaso*`, `Master`, etc.), actualizándose al instante cuando baja la vida del rival. |
 | **Comparativa contra tus 32 Cajas + Equipo** | Escanea tu colección en memoria y resume en **una sola píldora** si te conviene capturarlo (**Nuevo**, **Mejor que el tuyo (+X IV)**, **SHINY**) u **Omitir** porque ya tienes uno mejor. |
-| **Salvaje vs Entrenador** | Diferencia automáticamente combates salvajes y combates contra entrenadores/líderes de gimnasio, rastreando los 6 huecos rivales con cambio automático al debilitar o golpear otro Pokémon. |
+| **Salvaje vs Entrenador + Mejor Counter** | Diferencia encuentros salvajes y entrenadores (incluso entrenadores de 1 solo Pokémon). En combates contra entrenadores oculta los IVs y recomienda en tiempo real los **2 mejores counters vivos de tu equipo** (eficacia ofensiva `x4`/`x2`, resistencias/inmunidades, nivel y PS actuales), actualizándose si alguno se debilita o si el rival cambia de Pokémon. |
 | **Multi-idioma automático (5 idiomas)** | Auto-detección del idioma de la partida (**ES / EN / FR / IT / DE**) + selector manual en menú (`ZL + R`). |
 | **Compatible con Dynamic FPS** | Compilado en slot **`subsdk8`** (sin `main.npdm` en el paquete de emulador) para convivir sin conflictos con Dynamic FPS (`subsdk9`). |
 
@@ -96,6 +106,16 @@ Descarga el paquete correspondiente desde la sección [**Releases**](https://git
   - `mod_pokehud_es/src/i18n.h` — Localización completa de UI, tipos, naturalezas y Poké Balls (`ES / EN / FR / IT / DE`).
   - `mod_pokehud_es/src/ui.cpp` — HUD minimalista NVN ImGui, cálculo de captura en vivo y toggle `L + R`.
   - `.github/workflows/build_switch_mod.yml` — Pipeline CI/CD en GitHub Actions con compilación automática y publicación de Releases en tags `v*`.
+
+---
+
+## Historial de versiones / Changelog
+
+Consulta todos los cambios detallados en [**CHANGELOG.md**](CHANGELOG.md):
+
+- **`v1.1.0`**: Modo Entrenador inteligente — oculta IVs en combates contra entrenadores y recomienda los 2 mejores Pokémon vivos de tu equipo (`MEJOR EN TU EQUIPO`) en los 5 idiomas.
+- **`v1.0.1`**: Detección precisa de entrenadores con 1 solo Pokémon sin falsos positivos en salvajes.
+- **`v1.0.0`**: Localización automática en 5 idiomas (`ES / EN / FR / IT / DE`), auto-tema Púrpura/Escarlata, probabilidad de captura desde bolsa real (`KItem`), veredicto simple contra 32 cajas y toggle `L + R`.
 
 ---
 

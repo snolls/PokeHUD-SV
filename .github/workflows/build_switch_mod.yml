@@ -218,6 +218,35 @@ jobs:
           name: PokeHUD_ES_Switch_Atmosphere
           path: dist_switch
 
+      - name: Preparar notas del Release desde CHANGELOG.md
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          python3.12 - << 'EOF'
+          import os, re
+          tag = os.environ["GITHUB_REF_NAME"]
+          changelog = open("CHANGELOG.md", encoding="utf-8").read() if os.path.exists("CHANGELOG.md") else ""
+          pat = rf"## \[{re.escape(tag)}\][^\n]*\n(.*?)(?=\n## \[|\Z)"
+          m = re.search(pat, changelog, re.S)
+          section = m.group(1).strip() if m else "Ver [CHANGELOG.md](CHANGELOG.md) para el detalle completo de cambios."
+          body = f"""## PokeHUD SV {tag} — Real-Time Battle HUD (Pokemon Scarlet & Violet v4.0.0)
+
+          {section}
+
+          ---
+
+          ### Descargas / Downloads
+          - **`PokeHUD_Violet_Emulator.zip`** — Emuladores (Lichii / Sudachi / Ryujinx / Yuzu) para Pokémon Púrpura v4.0.0 (slot `subsdk8`, compatible con Dynamic FPS).
+          - **`PokeHUD_Scarlet_Emulator.zip`** — Emuladores para Pokémon Escarlata v4.0.0 (slot `subsdk8`, compatible con Dynamic FPS).
+          - **`PokeHUD_SV_Switch_Atmosphere.zip`** — Nintendo Switch con Atmosphère (incluye Púrpura `01008F6008C5E000` y Escarlata `0100A3D008C5C000`).
+
+          ### Controles / Controls
+          - **`L + R`** (`LB + RB`): Ocultar / Mostrar HUD a placer.
+          - **`ZL + R`** (`LT + RB`): Mover ventana (`Y`), cambiar tema o forzar idioma (`Auto / ES / EN / FR / IT / DE`).
+          """
+          open("/tmp/release_notes.md", "w", encoding="utf-8").write("\n".join(l.lstrip() for l in body.splitlines()) + "\n")
+          EOF
+          cat /tmp/release_notes.md
+
       - name: Publicar GitHub Release (en tags v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -225,25 +254,6 @@ jobs:
           name: "PokeHUD SV ${{ github.ref_name }}"
           draft: false
           prerelease: false
-          generate_release_notes: true
-          body: |
-            ## PokeHUD SV ${{ github.ref_name }} — Real-Time Battle HUD (v4.0.0)
-
-            Native in-game HUD mod for **Pokemon Scarlet** (`0100A3D008C5C000`) & **Pokemon Violet** (`01008F6008C5E000`) v4.0.0.
-            Coexists cleanly with **Dynamic FPS** (`subsdk8` slot).
-
-            ### Highlights
-            - **5-Language Auto-Localization**: Automatically matches your game language (**ES / EN / FR / IT / DE**) directly from RAM (all 1025 species, types, natures, Poke Balls, and UI labels), with manual override in `ZL+R` menu.
-            - **Auto Theme Detection**: Purple accent for Violet, Red accent for Scarlet, Gold for 5IV/6IV or Shiny.
-            - **Live Battle Telemetry**: Species, level, Tera Type, nature, real-time HP bar, weaknesses (`x4`/`x2`), resistances/immunities (`x0.5`/`x0.25`/`x0`), and true hidden IVs (`0-31`).
-            - **Wild vs Trainer Auto-Detection**: Tracks full enemy trainer teams (`1/N`, auto-switching on KO/hit) and shows capture tools on wild encounters.
-            - **Live Catch Rate Calculator (Your Real Bag)**: Reads your actual Poke Balls (`KItem`) in RAM and recalculates official Gen 9 catch probabilities live as HP drops.
-            - **Smart Collection Verdict**: Scans all 32 PC Boxes + active party in RAM to tell you in one glance whether to **CATCH** (New / Better IVs / Shiny) or **SKIP** (you already own a better one).
-            - **On-Demand Toggle**: Press **`L + R`** anytime to hide or show the HUD without blocking controls.
-
-            ### Downloads
-            - **`PokeHUD_Violet_Emulator.zip`** — Ready for Ryujinx / Sudachi / Yuzu / Lichii (Pokemon Violet v4.0.0, compatible with Dynamic FPS).
-            - **`PokeHUD_Scarlet_Emulator.zip`** — Ready for Ryujinx / Sudachi / Yuzu / Lichii (Pokemon Scarlet v4.0.0, compatible with Dynamic FPS).
-            - **`PokeHUD_SV_Switch_Atmosphere.zip`** — Ready for modded Nintendo Switch (Atmosphere, both Violet & Scarlet included).
+          body_path: /tmp/release_notes.md
           files: |
             release_zips/*.zip

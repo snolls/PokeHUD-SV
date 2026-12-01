@@ -32,6 +32,15 @@ struct BolsaPokeballs {
     InfoPokeball balls[16];
 };
 
+struct MiembroAliado {
+    int monsNo = 0;
+    int nivel = 1;
+    int tipo1 = -1;
+    int tipo2 = -1;
+    int hpActual = 0;
+    int hpMax = 1;
+};
+
 struct DatosEnemigoVivo {
     bool detectado = false;
     bool enCombate = false;
@@ -53,6 +62,8 @@ struct DatosEnemigoVivo {
     int combatesDetectados = 0;
     ComparativaColeccion comp;
     BolsaPokeballs bolsa;
+    MiembroAliado equipoAliado[6];
+    int equipoAliadoCount = 0;
 };
 
 DatosEnemigoVivo& obtenerEnemigoVivo();
