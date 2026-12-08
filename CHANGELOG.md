@@ -2,6 +2,20 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v2.2.0] - 2026-12-08
+### Añadido / Added
+- **Descripción plegable de habilidades en combate (`L + D-Pad Der`, oculta por defecto)**:
+  - Al pulsar **`L + D-Pad Derecha`** durante un combate (o desde el botón `Info Hab: ON/OFF` en el menú `ZL + R`), despliega justo debajo de `Hab: <Nombre>` una mini-tarjeta translúcida ultracompacta con ajuste automático de líneas que explica exactamente qué hace la habilidad del rival.
+  - Cuando está oculta (estado inicial), ocupa **0 píxeles** para mantener el HUD igual de limpio.
+  - Usa `L + D-Pad Derecha` para evitar cualquier movimiento accidental en los menús verticales de combate del juego.
+- **Base de datos completa de 310 descripciones oficiales Gen 9 en 5 idiomas (`ES / EN / FR / IT / DE`)**: integradas en `abilities_local.h` y sincronizadas automáticamente con el idioma de la partida.
+
+### Mejorado / Improved
+- **Aislamiento de atajos combate vs exploración**: `L + D-Pad Abajo` (Guía de Ruta) ahora solo se activa fuera de combate y `L + D-Pad Derecha` (Info Habilidad) solo en combate, evitando activaciones cruzadas.
+- Pie del HUD de combate actualizado (`L+R: HUD | L+Der: Info Hab.`) en los 5 idiomas.
+
+---
+
 ## [v2.1.0] - 2026-12-08
 ### Añadido / Added
 - **Guía de Ruta Interactiva Paldea + DLCs (`L + D-Pad Abajo`, oculta por defecto)**: panel flotante compacto en el lateral derecho con la misma estética nativa de `v2.0.0` (auto-oculto durante combates para no estorbar al HUD de batalla).

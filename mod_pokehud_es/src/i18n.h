@@ -197,6 +197,9 @@ struct TextosUI {
     const char* rutaTuNvFmt;
     const char* rutaPieControles;
     const char* rutaSinPropios;
+    // Descripcion de habilidad (v2.2.0)
+    const char* habInfoOn;
+    const char* habInfoOff;
 };
 
 inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
@@ -230,7 +233,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "4IV MUY BUENO",
             "BUEN POTENCIAL",
             "IVs NORMALES",
-            "L+R: Ocultar / Mostrar",
+            "L+R: HUD | L+Der: Info Hab.",
             "Tema: Purpura",
             "Tema: Escarlata",
             "Auto",
@@ -271,7 +274,9 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Listo",
             "Tu equipo: Nv.%d",
             "L+Abj: Cerrar | L+Izq/Der: Ver | L+Arr: OK",
-            "Escaneando tus cajas..."
+            "Escaneando tus cajas...",
+            "Info Hab: ON",
+            "Info Hab: OFF"
         },
         // 1: EN (English)
         {
@@ -302,7 +307,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "4IV VERY GOOD",
             "GOOD POTENTIAL",
             "NORMAL IVs",
-            "L+R: Hide / Show",
+            "L+R: HUD | L+Right: Ability",
             "Theme: Violet",
             "Theme: Scarlet",
             "Auto",
@@ -343,7 +348,9 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Ready",
             "Your party: Lv.%d",
             "L+Down: Close | L+L/R: Browse | L+Up: OK",
-            "Scanning your boxes..."
+            "Scanning your boxes...",
+            "Abil Info: ON",
+            "Abil Info: OFF"
         },
         // 2: FR (Francais)
         {
@@ -374,7 +381,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "4IV TRES BON",
             "BON POTENTIEL",
             "IVs NORMAUX",
-            "L+R: Masquer / Afficher",
+            "L+R: HUD | L+Droite: Talent",
             "Theme: Violet",
             "Theme: Ecarlate",
             "Auto",
@@ -415,7 +422,9 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Pret",
             "Ton equipe: N.%d",
             "L+Bas: Fermer | L+G/D: Voir | L+Haut: OK",
-            "Analyse des boites..."
+            "Analyse des boites...",
+            "Info Tal: ON",
+            "Info Tal: OFF"
         },
         // 3: IT (Italiano)
         {
@@ -446,7 +455,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "4IV OTTIMO",
             "BUON POTENZIALE",
             "IV NORMALI",
-            "L+R: Nascondi / Mostra",
+            "L+R: HUD | L+Destra: Abilita",
             "Tema: Violetto",
             "Tema: Scarlatto",
             "Auto",
@@ -487,7 +496,9 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Pronto",
             "Squadra: Lv.%d",
             "L+Giu: Chiudi | L+S/D: Vedi | L+Su: OK",
-            "Scansione dei box..."
+            "Scansione dei box...",
+            "Info Abil: ON",
+            "Info Abil: OFF"
         },
         // 4: DE (Deutsch)
         {
@@ -518,7 +529,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "4DV SEHR GUT",
             "GUTES POTENZIAL",
             "NORMALE DVs",
-            "L+R: Aus- / Einblenden",
+            "L+R: HUD | L+Rechts: Faehigk.",
             "Design: Purpur",
             "Design: Karmesin",
             "Auto",
@@ -559,7 +570,9 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Bereit",
             "Dein Team: Lv.%d",
             "L+Runter: Zu | L+L/R: Wahl | L+Hoch: OK",
-            "Scanne Boxen..."
+            "Scanne Boxen...",
+            "Faeh. Info: ON",
+            "Faeh. Info: OFF"
         }
     };
     int l = static_cast<int>(lang);

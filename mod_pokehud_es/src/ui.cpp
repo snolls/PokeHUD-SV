@@ -18,9 +18,10 @@ using namespace pokehud;
 static bool g_temaPurpura = true;
 static bool g_temaAutoInit = false;
 static bool g_hudVisible = true;
-static bool g_rutaVisible = false; // Oculta por defecto (toggle L + D-Pad Abajo)
-static int  g_rutaPasoSel = -1;    // -1 = seguir Siguiente Paso automatico
-static int  g_idiomaOverride = -1; // -1 = Auto (idioma del juego), 0..4 = ES/EN/FR/IT/DE
+static bool g_habDescVisible = false; // Descripcion habilidad: oculta por defecto (toggle L + D-Pad Der)
+static bool g_rutaVisible = false;    // Guia de ruta: oculta por defecto (toggle L + D-Pad Abajo)
+static int  g_rutaPasoSel = -1;       // -1 = seguir Siguiente Paso automatico
+static int  g_idiomaOverride = -1;    // -1 = Auto (idioma del juego), 0..4 = ES/EN/FR/IT/DE
 
 static IdiomaHUD obtenerIdiomaActivo() {
     if (g_idiomaOverride >= 0 && g_idiomaOverride < LANG_COUNT) {
@@ -41,6 +42,60 @@ static void addTextShadow(ImDrawList* dl, ImVec2 pos, ImU32 col, const char* txt
     dl->AddText(ImVec2(pos.x + 1.0f, pos.y + 1.0f), IM_COL32(0, 0, 0, 235), txt);
     dl->AddText(ImVec2(pos.x, pos.y + 1.0f), IM_COL32(0, 0, 0, 175), txt);
     dl->AddText(pos, col, txt);
+}
+
+static float drawWrappedTextShadow(ImDrawList* dl, float x, float y, float maxW, ImU32 col, const char* txt) {
+    if (!txt || !txt[0]) return y;
+    float lineH = ImGui::GetTextLineHeight();
+    float cy = y;
+    const char* p = txt;
+    char lineBuf[128];
+    char candBuf[128];
+
+    while (*p) {
+        while (*p == ' ') ++p;
+        if (!*p) break;
+
+        lineBuf[0] = '\0';
+        size_t lineLen = 0;
+
+        while (*p) {
+            const char* ws = p;
+            while (*p && *p != ' ') ++p;
+            size_t wLen = static_cast<size_t>(p - ws);
+            while (*p == ' ') ++p;
+            if (wLen == 0) continue;
+
+            size_t sep = (lineLen > 0) ? 1 : 0;
+            if (lineLen + sep + wLen >= sizeof(candBuf)) {
+                if (lineLen > 0) {
+                    p = ws; // Re-evaluar palabra en la siguiente linea
+                    break;
+                }
+                wLen = sizeof(candBuf) - 1;
+            }
+
+            if (lineLen > 0) {
+                std::snprintf(candBuf, sizeof(candBuf), "%s %.*s", lineBuf, static_cast<int>(wLen), ws);
+            } else {
+                std::snprintf(candBuf, sizeof(candBuf), "%.*s", static_cast<int>(wLen), ws);
+            }
+
+            if (lineLen > 0 && ImGui::CalcTextSize(candBuf).x > maxW) {
+                p = ws; // No cabe: cerrar linea actual y pasar palabra a la siguiente
+                break;
+            }
+
+            std::snprintf(lineBuf, sizeof(lineBuf), "%s", candBuf);
+            lineLen += sep + wLen;
+        }
+
+        if (lineLen > 0) {
+            addTextShadow(dl, ImVec2(x, cy), col, lineBuf);
+            cy += lineH + 2.0f;
+        }
+    }
+    return (cy > y) ? (cy - 2.0f) : y;
 }
 
 static float drawPill(ImDrawList* dl, float x, float y, const char* txt, ImU32 bgCol, ImU32 txtCol, float padX = 6.0f, float padY = 2.0f, ImU32 borderCol = 0) {
@@ -874,6 +929,10 @@ static void dibujarMenuConfigFlotante(float x, float y, ImVec4 acento, IdiomaHUD
             g_idiomaOverride++;
             if (g_idiomaOverride >= LANG_COUNT) g_idiomaOverride = -1;
         }
+        ImGui::SameLine();
+        if (ImGui::SmallButton(g_habDescVisible ? txt.habInfoOn : txt.habInfoOff)) {
+            g_habDescVisible = !g_habDescVisible;
+        }
         ImGui::TextDisabled("%s", txt.menuAyuda);
     }
     ImGui::End();
@@ -890,6 +949,8 @@ static void dibujarHUDNativo() {
         g_temaAutoInit = true;
     }
 
+    bool enCombate = vivo.detectado && vivo.enCombate;
+
     bool toggleHud =
         (InputUtil::isButtonHold(nn::hid::NpadButton::L) && InputUtil::isButtonPress(nn::hid::NpadButton::R)) ||
         (InputUtil::isButtonHold(nn::hid::NpadButton::R) && InputUtil::isButtonPress(nn::hid::NpadButton::L));
@@ -897,15 +958,25 @@ static void dibujarHUDNativo() {
         g_hudVisible = !g_hudVisible;
     }
 
-    // L + D-Pad Abajo: mostrar / ocultar Guia de Ruta (oculta por defecto)
-    bool toggleRuta =
-        (InputUtil::isHoldL() && InputUtil::isPressPadDown()) ||
-        (InputUtil::isHoldPadDown() && InputUtil::isPressL());
-    if (toggleRuta) {
-        g_rutaVisible = !g_rutaVisible;
-        if (g_rutaVisible) {
-            g_rutaPasoSel = -1;
-            actualizarGuiaRuta(-1, true);
+    if (enCombate) {
+        // L + D-Pad Der: mostrar / ocultar descripcion de la habilidad rival (oculta por defecto)
+        bool toggleHabDesc =
+            (InputUtil::isHoldL() && InputUtil::isPressPadRight()) ||
+            (InputUtil::isHoldPadRight() && InputUtil::isPressL());
+        if (toggleHabDesc) {
+            g_habDescVisible = !g_habDescVisible;
+        }
+    } else {
+        // L + D-Pad Abajo: mostrar / ocultar Guia de Ruta fuera de combate (oculta por defecto)
+        bool toggleRuta =
+            (InputUtil::isHoldL() && InputUtil::isPressPadDown()) ||
+            (InputUtil::isHoldPadDown() && InputUtil::isPressL());
+        if (toggleRuta) {
+            g_rutaVisible = !g_rutaVisible;
+            if (g_rutaVisible) {
+                g_rutaPasoSel = -1;
+                actualizarGuiaRuta(-1, true);
+            }
         }
     }
 
@@ -920,7 +991,6 @@ static void dibujarHUDNativo() {
         acento = ImVec4(1.00f, 0.84f, 0.20f, 1.0f);
     }
 
-    bool enCombate = vivo.detectado && vivo.enCombate;
     if (!enCombate) {
         if (g_rutaVisible) {
             dibujarGuiaRutaNativa(acento, lang, txt);
@@ -1069,6 +1139,27 @@ static void dibujarHUDNativo() {
             drawPill(dl, x0 + hudW - spdW, y - 1.0f, spdTxt, spdBg, spdTx, 6.0f, 1.0f, spdBd);
         }
         y += lineH + 7.0f;
+
+        // 3b. DESCRIPCION PLEGABLE DE HABILIDAD (oculta por defecto, toggle L + D-Pad Der)
+        if (g_habDescVisible && vivo.habilidad >= 1) {
+            const char* habDesc = obtenerDescHabilidad(vivo.habilidad, static_cast<int>(lang));
+            if (habDesc && habDesc[0]) {
+                float boxTop = y - 1.0f;
+                dl->ChannelsSplit(2);
+                dl->ChannelsSetCurrent(1);
+                float textEnd = drawWrappedTextShadow(dl, x0 + 9.0f, boxTop + 4.0f, hudW - 16.0f,
+                                                      IM_COL32(224, 236, 255, 255), habDesc);
+                float boxBot = textEnd + 5.0f;
+                dl->ChannelsSetCurrent(0);
+                dl->AddRectFilled(ImVec2(x0, boxTop), ImVec2(x0 + hudW, boxBot), IM_COL32(10, 14, 24, 198), 5.0f);
+                dl->AddRect(ImVec2(x0, boxTop), ImVec2(x0 + hudW, boxBot),
+                            toU32(ImVec4(acento.x, acento.y, acento.z, 0.48f)), 5.0f);
+                dl->AddRectFilled(ImVec2(x0, boxTop + 3.0f), ImVec2(x0 + 2.5f, boxBot - 3.0f),
+                                  toU32(acento), 1.5f);
+                dl->ChannelsMerge();
+                y = boxBot + 6.0f;
+            }
+        }
     }
 
     // 4. NATURALEZA (solo en combates salvajes; oculta en entrenadores)

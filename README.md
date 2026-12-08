@@ -63,7 +63,7 @@ El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus
 | Característica | Detalle |
 |---|---|
 | **HUD integrado sin ventana** | Renderizado directamente sobre el juego (`ImGui::GetForegroundDrawList`) sin cajas opacas ni marcos: texto nítido con doble sombra, píldoras translúcidas, franja lateral luminosa y cero elementos duplicados (sin barra de PS repetida). |
-| **Habilidad + `[HA]` + Inmunidades** | Lee las 310 habilidades en 5 idiomas en vivo (`PK9` + `BattleUnit::tokusei`), marca Habilidades Ocultas (`[HA]`) e integra automáticamente inmunidades por habilidad (`Levitación`, `Absorbe Agua`, `Absorbe Fuego`, `Pararrayos`, `Herbívoro`, `Geofagia`, etc.) en `x0` (`*`) y en tus counters. |
+| **Habilidad + `[HA]` + Descripción plegable** | Lee las 310 habilidades en 5 idiomas en vivo (`PK9` + `BattleUnit::tokusei`), marca Habilidades Ocultas (`[HA]`), integra inmunidades defensivas (`Levitación`, `Absorbe Agua`, `Absorbe Fuego`, `Pararrayos`, `Herbívoro`, `Geofagia`, etc.) en `x0` (`*`) y permite desplegar bajo demanda (**`L + D-Pad Der`**, oculta por defecto) una mini-tarjeta translúcida con la descripción oficial de la habilidad en tu idioma. |
 | **Comparador de Velocidad en vivo** | Indica al instante **`TU PRIMERO`**, **`RIVAL PRIMERO`** o **`VEL =`** comparando tu Pokémon activo en campo contra el rival (descontando parálisis `Vel / 2` en tiempo real en ambos lados). |
 | **Movimientos reales (`waza[4]`) y Aviso de Peligro** | En combates contra entrenadores/jefes, lee el moveset real (920 ataques × 5 idiomas, incluyendo `Teraexplosión` dinámica), avisa con **`! PELIGRO`** si el rival lleva un ataque súper eficaz contra tu Pokémon activo y evalúa toda su cobertura al calcular **`MEJOR EN TU EQUIPO`**. |
 | **Cambios en directo (todo tipo de combate)** | Funciona en **Salvaje, Tera Salvaje, Jefes/Dominantes, Teraincursiones, Líderes, Team Star y Entrenadores**: detecta Teracristalización (off-type y same-type), rotura de cristal Tera, cambios de tipo (`Anegar`, `Mutatipo`, `Respiro`...), cambios de Pokémon rival/aliado, fases de jefes, curaciones y estados alterados. |
@@ -80,8 +80,9 @@ El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus
 | Combinación | Mando Xbox / PC | Acción |
 |---|---|---|
 | **`L + R`** | **`LB + RB`** | **Ocultar o mostrar el HUD de combate a placer** en cualquier momento (sin bloquear controles del juego). |
-| **`L + D-Pad Abajo`** | **`LB + Abajo`** | **Mostrar / ocultar la Guía de Ruta Paldea + DLCs** (oculta por defecto; se auto-oculta al entrar en combate). Con ella abierta: **`L + Izq/Der`** explora pasos, **`L + Arriba`** marca/desmarca `[OK]`. |
-| **`ZL + R`** | **`LT + RB`** | Abrir barra rápida de configuración: cambiar tema (**Púrpura / Escarlata**) o forzar idioma (**Auto / ES / EN / FR / IT / DE**). |
+| **`L + D-Pad Der`** | **`LB + Derecha`** | **Mostrar / ocultar la descripción de la habilidad rival** en combate (oculta por defecto; mini-tarjeta compacta bajo `Hab:` en los 5 idiomas, sin mover el cursor del menú). |
+| **`L + D-Pad Abajo`** | **`LB + Abajo`** | **Mostrar / ocultar la Guía de Ruta Paldea + DLCs** fuera de combate (oculta por defecto; se auto-oculta al entrar en combate). Con ella abierta: **`L + Izq/Der`** explora pasos, **`L + Arriba`** marca/desmarca `[OK]`. |
+| **`ZL + R`** | **`LT + RB`** | Abrir barra rápida de configuración: cambiar tema (**Púrpura / Escarlata**), forzar idioma (**Auto / ES / EN / FR / IT / DE**) o activar/desactivar **Info Hab.** |
 
 > Por defecto, el HUD aparece automáticamente al entrar en combate y se oculta al terminar, sin necesidad de pulsar ningún botón.
 
@@ -113,7 +114,7 @@ Descarga el paquete correspondiente desde la sección [**Releases**](https://git
   - `mod_pokehud_es/src/main.cpp` — Inicialización del mod y hooks.
   - `mod_pokehud_es/src/battle_reader.cpp` — Lectura PK9 + `BattleUnit` (habilidades, movimientos `waza[4]`, velocidad, parálisis, tipos en directo), deduplicación por `EC`, escaneo de 32 cajas/equipo, lectura de bolsa `KItem` y detección de idioma/versión (`MyStatus9`).
   - `mod_pokehud_es/src/pokedex_full_es.h` — Base de datos completa (1025 Pokémon × 5 idiomas, tipos y `catchRate` oficial Gen 9).
-  - `mod_pokehud_es/src/abilities_local.h` — Base de datos de 310 habilidades × 5 idiomas + mapa de inmunidades defensivas.
+  - `mod_pokehud_es/src/abilities_local.h` — Base de datos de 310 habilidades × 5 idiomas (nombres + descripciones oficiales Gen 9) y mapa de inmunidades defensivas.
   - `mod_pokehud_es/src/moves_local.h` — Base de datos de 920 movimientos × 5 idiomas (tipo y potencia base).
   - `mod_pokehud_es/src/pokedex_es.h` — Tabla defensiva de tipos Gen 9 y evaluador de IVs.
   - `mod_pokehud_es/src/route_guide.h` / `route_guide.cpp` — Guía de ruta de 35 pasos (Paldea + DLC 1 + DLC 2 + Post-Game) en 5 idiomas con detección automática en RAM y evaluador de counters desde tu Equipo + 32 Cajas.
@@ -127,6 +128,7 @@ Descarga el paquete correspondiente desde la sección [**Releases**](https://git
 
 Consulta todos los cambios detallados en [**CHANGELOG.md**](CHANGELOG.md):
 
+- **`v2.2.0`**: Nueva **descripción plegable de habilidades en combate** (`L + D-Pad Der`, oculta por defecto): muestra bajo `Hab:` una mini-tarjeta translúcida compacta (2–3 líneas con salto automático) con la descripción oficial Gen 9 de las **310 habilidades en los 5 idiomas** (`ES / EN / FR / IT / DE`), sin mover el cursor del juego ni añadir ruido cuando está oculta.
 - **`v2.1.0`**: Nueva **Guía de Ruta Interactiva Paldea + DLCs** (`L + D-Pad Abajo`, oculta por defecto) en el lateral derecho: auto-detecta tu progreso real desde RAM (35 pasos oficiales), destaca tu **Siguiente Paso** con tipos, debilidades, nivel medio de equipo, desbloqueos y escanea tu **Equipo + 32 Cajas** para recomendarte tus 3 mejores counters propios en los 5 idiomas.
 - **`v2.0.0`**: Rediseño nativo **sin ventana** sobre el juego (`ForegroundDrawList`), Habilidad + `[HA]` con inmunidades automáticas (`*`), comparador de Velocidad en vivo (`TU PRIMERO` / `RIVAL PRIMERO` con parálisis), lectura de movimientos reales (`waza[4]`) con aviso `! PELIGRO` y counters conscientes de cobertura, y limpieza total (sin barra PS duplicada, sin Naturaleza en entrenadores y sin `x0.5`/`x0.25`).
 - **`v1.3.0`**: Motor universal de seguimiento en directo para cualquier combate (Salvaje, Tera Salvaje, Jefes/Dominantes, Raids, Entrenadores y Dobles): cambios dinámicos de tipo (`Tera`, rotura de cristal, `Anegar`, `Mutatipo`, `Respiro`...), cambios de rival antes de elegir ataque, nuevas fases de jefes y PS bidireccional (daño + curaciones).
