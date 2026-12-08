@@ -2,6 +2,15 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v1.2.0] - 2026-12-08
+### Añadido / Added
+- **Detección de Teracristalización activa (`[ACTIVO]`)**: detecta automáticamente Pokémon Teracristalizados salvajes del mapa desde el turno 1 y cualquier Teracristalización (o rotura del cristal Tera) en directo vía hook `btl::EventLauncher::Event_CheckDamageAffinity`.
+- **Tabla de debilidades y counters adaptados al Teratipo**: mientras el rival está teracristalizado, `DEBIL CONTRA`, `RESISTE / INMUNE` y `MEJOR EN TU EQUIPO` recalculan en vivo contra su **Teratipo puro** (incluyendo el STAB Tera del rival al evaluar defensa de tu equipo) y vuelven al tipo base automáticamente cuando se rompe el cristal.
+- **Aviso de escudo Tera en captura**: indica `Rompe Tera` en salvajes teracristalizados hasta que se rompa el cristal y permita lanzar Poké Ball.
+- **Bono real de estados alterados en `CAPTURA`**: lee el estado del rival en vivo (`PK9 Status_Condition`) mostrando etiqueta `[DOR x2.5]`, `[CON x2.5]`, `[PAR x1.5]`, `[QUE x1.5]`, `[ENV x1.5]` (en los 5 idiomas) y aplicando el multiplicador oficial Gen 9 (`x2.5` Dormido/Congelado, `x1.5` Paralizado/Quemado/Envenenado) a cada Poké Ball de tu bolsa.
+
+---
+
 ## [v1.1.0] - 2026-12-01
 ### Añadido / Added
 - **Recomendador táctico de equipo en combates contra entrenadores (`MEJOR EN TU EQUIPO` / `BEST TEAM COUNTER`)**: analiza en tiempo real tus 6 Pokémon vivos en combate (tipos ofensivos STAB, resistencias/inmunidades defensivas, debilidades, nivel y PS actuales) y destaca los **2 mejores counters** de tu equipo contra el Pokémon activo del entrenador.

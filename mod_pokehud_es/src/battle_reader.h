@@ -41,10 +41,21 @@ struct MiembroAliado {
     int hpMax = 1;
 };
 
+enum EstadoBatalla : uint8_t {
+    ESTADO_NINGUNO = 0,
+    ESTADO_DORMIDO = 1,    // x2.5 captura
+    ESTADO_CONGELADO = 2,  // x2.5 captura
+    ESTADO_PARALIZADO = 3, // x1.5 captura
+    ESTADO_QUEMADO = 4,    // x1.5 captura
+    ESTADO_ENVENENADO = 5, // x1.5 captura
+};
+
 struct DatosEnemigoVivo {
     bool detectado = false;
     bool enCombate = false;
     bool esEntrenador = false;
+    bool teraActiva = false;
+    EstadoBatalla estado = ESTADO_NINGUNO;
     int slotActivo = 0;
     int totalEnemigos = 1;
     int monsNo = 0;

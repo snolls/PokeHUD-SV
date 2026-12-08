@@ -16,6 +16,8 @@
 
 #include <cstring>
 
+extern "C" void _ZN3btl13EventLauncher25Event_CheckDamageAffinityEPvS1_hhb();
+
 namespace pokehud {
 
 struct ResumenPK9 {
@@ -28,6 +30,8 @@ struct ResumenPK9 {
 struct SlotEnemigo {
     btl::BattleUnit* unit = nullptr;
     btl::BattleUnit* unitAlt = nullptr;
+    const uint8_t* corePtr = nullptr;
+    const uint8_t* corePtrAlt = nullptr;
     uint32_t ec = 0;
     DatosEnemigoVivo datos{};
     bool valido = false;
@@ -48,6 +52,7 @@ static uint32_t g_playerTidSid = 0;
 static uint32_t g_lastDecodedTidSid = 0;
 static uint32_t g_lastDecodedEc = 0;
 static bool g_lastDecodedHasOt = false;
+static const uint8_t* g_lastDecodedCorePtr = nullptr;
 static bool g_vistoEnemigoEnCombate = false;
 static SlotEnemigo g_enemyTeam[6] = {};
 static int g_enemyTeamCount = 0;
@@ -149,6 +154,36 @@ static uint16_t calcChecksum16(const uint8_t* data, size_t len) {
         sum = static_cast<uint16_t>(sum + readU16(data + i));
     }
     return sum;
+}
+
+static EstadoBatalla mapearEstadoDesdePK9(uint32_t st) {
+    if (st == 0) return ESTADO_NINGUNO;
+    if ((st & 0x07u) != 0) return ESTADO_DORMIDO;    // Sleep turns 1..7 (x2.5)
+    if ((st & 0x20u) != 0) return ESTADO_CONGELADO;  // Freeze (x2.5)
+    if ((st & 0x40u) != 0) return ESTADO_PARALIZADO; // Paralysis (x1.5)
+    if ((st & 0x10u) != 0) return ESTADO_QUEMADO;    // Burn (x1.5)
+    if ((st & 0x88u) != 0) return ESTADO_ENVENENADO; // Poison / Bad Poison (x1.5)
+    return ESTADO_NINGUNO;
+}
+
+static EstadoBatalla leerEstadoDesdeCorePtr(const uint8_t* corePtr) {
+    if (!corePtr || !isReadable(reinterpret_cast<uintptr_t>(corePtr), 0x148)) return ESTADO_NINGUNO;
+    uint8_t decCore[0x148];
+    std::memcpy(decCore, corePtr, sizeof(decCore));
+
+    uint32_t ec       = readU32(decCore + 0x00);
+    uint16_t sanity   = readU16(decCore + 0x04);
+    uint16_t checksum = readU16(decCore + 0x06);
+    if (ec == 0 || (sanity & 0xFFF8u) != 0) return ESTADO_NINGUNO;
+
+    if (calcChecksum16(decCore + 0x08, 0x140) != checksum) {
+        cryptRange(decCore + 0x08, 0x140, ec);
+        if (calcChecksum16(decCore + 0x08, 0x140) != checksum) return ESTADO_NINGUNO;
+    }
+
+    uint32_t sv = (ec >> 13) & 31u;
+    const uint8_t* blockB = decCore + 0x08 + (BLOCK_POS[sv][1] * 0x50);
+    return mapearEstadoDesdePK9(readU32(blockB + 0x38)); // offset 0x90 en PK9
 }
 
 // Descifra en copia local un PK9 (CoreData 0x148 + CalcData 0x10) SIN tocar memoria del juego
@@ -258,8 +293,10 @@ static bool intentarDecodificarPK9(const uint8_t* corePtr, const uint8_t* calcPt
     }
 
     g_vivo.naturaleza = nature;
+    g_vivo.estado = mapearEstadoDesdePK9(readU32(blockB + 0x38)); // PK9 Status_Condition (0x90)
     g_lastDecodedTidSid = tidSid;
     g_lastDecodedEc = ec;
+    g_lastDecodedCorePtr = corePtr;
     uint16_t ot0 = readU16(blockD + 0x00);
     uint16_t ot1 = readU16(blockD + 0x02);
     g_lastDecodedHasOt = (ot0 >= 0x0020u && ot0 < 0xFF00u) && (ot1 == 0 || (ot1 >= 0x0020u && ot1 < 0xFF00u));
@@ -1009,6 +1046,9 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
             if (g_enemyTeam[i].unit != unit) {
                 g_enemyTeam[i].unitAlt = unit;
             }
+            if (g_lastDecodedCorePtr != nullptr && g_lastDecodedCorePtr != g_enemyTeam[i].corePtr) {
+                g_enemyTeam[i].corePtrAlt = g_lastDecodedCorePtr;
+            }
             g_vivo = backup;
             return;
         }
@@ -1035,20 +1075,30 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
         (g_vivo.ivs[4] == g_vivo.ivs[5]);
     g_vivo.esEntrenador = (slot > 0) || ivsUniformesEntrenador || g_lastDecodedHasOt;
 
+    // Pokemon Teracristalizados salvajes fijos del mapa (Wild Tera) tienen Teratipo distinto a sus tipos base
+    // y empiezan el combate ya teracristalizados (Event_CheckDamageAffinity lo actualiza tambien en vivo al romperse o al teracristalizar un lider)
+    g_vivo.teraActiva = (!g_vivo.esEntrenador)
+        && (g_vivo.teraTipo >= 0 && g_vivo.teraTipo < 18)
+        && (g_vivo.teraTipo != g_vivo.tipo1)
+        && (g_vivo.teraTipo != g_vivo.tipo2);
+
     compararContraColeccion(unit);
     leerBolsaPokeballsSV(g_vivo.bolsa);
 
     g_vistoEnemigoEnCombate = true;
-    g_enemyTeam[slot].unit    = unit;
-    g_enemyTeam[slot].unitAlt = nullptr;
-    g_enemyTeam[slot].ec      = g_lastDecodedEc;
-    g_enemyTeam[slot].datos   = g_vivo;
-    g_enemyTeam[slot].valido  = true;
+    g_enemyTeam[slot].unit       = unit;
+    g_enemyTeam[slot].unitAlt    = nullptr;
+    g_enemyTeam[slot].corePtr    = g_lastDecodedCorePtr;
+    g_enemyTeam[slot].corePtrAlt = nullptr;
+    g_enemyTeam[slot].ec         = g_lastDecodedEc;
+    g_enemyTeam[slot].datos      = g_vivo;
+    g_enemyTeam[slot].valido     = true;
     g_enemyTeamCount = slot + 1;
 
     if (g_enemyTeamCount > 1) {
         for (int i = 0; i < g_enemyTeamCount; ++i) {
             g_enemyTeam[i].datos.esEntrenador = true;
+            g_enemyTeam[i].datos.teraActiva = false;
         }
     }
 
@@ -1059,6 +1109,7 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
         g_vivo = backup;
         g_vivo.totalEnemigos = g_enemyTeamCount;
         g_vivo.esEntrenador = true;
+        g_vivo.teraActiva = false;
     }
 }
 
@@ -1081,6 +1132,18 @@ void refrescarVidaEnVivo() {
         g_vivo.hpMax = f.hpMax;
         g_vivo.hpActual = f.hp;
         sincronizarEquipoAliado();
+
+        static int s_statusTick = 0;
+        if (++s_statusTick >= 15) {
+            s_statusTick = 0;
+            if (g_activeSlot >= 0 && g_activeSlot < 6 && g_enemyTeam[g_activeSlot].valido) {
+                EstadoBatalla est = leerEstadoDesdeCorePtr(g_enemyTeam[g_activeSlot].corePtr);
+                if (est == ESTADO_NINGUNO && g_enemyTeam[g_activeSlot].corePtrAlt != nullptr) {
+                    est = leerEstadoDesdeCorePtr(g_enemyTeam[g_activeSlot].corePtrAlt);
+                }
+                g_vivo.estado = est;
+            }
+        }
 
         static int s_bagTick = 0;
         if (!g_vivo.esEntrenador && (++s_bagTick >= 120)) {
@@ -1155,11 +1218,40 @@ HkTrampoline<void, pml::pokepara::CoreParam*, pml::pokepara::InitialSpec*> CoreP
         }
     });
 
+HkTrampoline<int, void*, void*, void*, uint8_t, uint8_t, bool> EventCheckDamageAffinityHook =
+    hk::hook::trampoline([](void* launcher, void* attacker, void* defender, uint8_t wazaType, uint8_t defenderType, bool onlyAttacker) -> int {
+        int res = EventCheckDamageAffinityHook.orig(launcher, attacker, defender, wazaType, defenderType, onlyAttacker);
+        if (defender != nullptr && defenderType < 18 && g_vivo.enCombate && g_vivo.coreParamEncontrado) {
+            bool esEnemigoActivo = (defender == g_enemyUnit);
+            if (!esEnemigoActivo && g_activeSlot >= 0 && g_activeSlot < 6 && g_enemyTeam[g_activeSlot].valido) {
+                esEnemigoActivo = (defender == g_enemyTeam[g_activeSlot].unit) ||
+                                  (defender == g_enemyTeam[g_activeSlot].unitAlt);
+            }
+            if (esEnemigoActivo && g_vivo.teraTipo >= 0 && g_vivo.teraTipo < 18) {
+                if (defenderType == g_vivo.teraTipo &&
+                    defenderType != g_vivo.tipo1 && defenderType != g_vivo.tipo2) {
+                    g_vivo.teraActiva = true;
+                    if (g_activeSlot >= 0 && g_activeSlot < 6) {
+                        g_enemyTeam[g_activeSlot].datos.teraActiva = true;
+                    }
+                } else if ((defenderType == g_vivo.tipo1 || defenderType == g_vivo.tipo2) &&
+                           defenderType != g_vivo.teraTipo) {
+                    g_vivo.teraActiva = false;
+                    if (g_activeSlot >= 0 && g_activeSlot < 6) {
+                        g_enemyTeam[g_activeSlot].datos.teraActiva = false;
+                    }
+                }
+            }
+        }
+        return res;
+    });
+
 void instalarHooksCombate() {
     if (is_version("3.0.1") || is_version("4.0.0")) {
         BattleUnitSetupHook.installAtPtr(pun<void*>(&btl::BattleUnit::Setup));
         BattleUnitHpMinusHook.installAtPtr(pun<void*>(&btl::BattleUnit::HpMinus));
         CoreParamCtor2Hook.installAtPtr(pun<void*>(&pml::pokepara::CoreParam::ctor2));
+        EventCheckDamageAffinityHook.installAtPtr(reinterpret_cast<void*>(&_ZN3btl13EventLauncher25Event_CheckDamageAffinityEPvS1_hhb));
         Logger::log("[PokeHUD_ES] Hooks PK9 v4.0.0 instalados!\n");
     }
 }

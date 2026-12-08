@@ -10,11 +10,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/snolls/Pokedex/actions/workflows/build_switch_mod.yml">
-    <img src="https://github.com/snolls/Pokedex/actions/workflows/build_switch_mod.yml/badge.svg" alt="Build Status" />
+  <a href="https://github.com/snolls/PokeHUD-SV/actions/workflows/build_switch_mod.yml">
+    <img src="https://github.com/snolls/PokeHUD-SV/actions/workflows/build_switch_mod.yml/badge.svg" alt="Build Status" />
   </a>
-  <a href="https://github.com/snolls/Pokedex/releases">
-    <img src="https://img.shields.io/github/v/release/snolls/Pokedex?color=945cfa&label=Release" alt="Latest Release" />
+  <a href="https://github.com/snolls/PokeHUD-SV/releases">
+    <img src="https://img.shields.io/github/v/release/snolls/PokeHUD-SV?color=945cfa&label=Release" alt="Latest Release" />
   </a>
   <img src="https://img.shields.io/badge/Game-Scarlet%20%26%20Violet%20v4.0.0-f04740" alt="Game Version" />
   <img src="https://img.shields.io/badge/Languages-ES%20%7C%20EN%20%7C%20FR%20%7C%20IT%20%7C%20DE-2ecc71" alt="5 Languages" />
@@ -55,9 +55,9 @@ El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus
 | Característica | Detalle |
 |---|---|
 | **Datos en tiempo real desde RAM** | Lee directamente las estructuras PK9 descifradas en memoria local (sin modificar la RAM del juego): especie (`#001–#1025`), nivel, naturaleza, Tera Tipo, Shiny y barra de PS en vivo. |
-| **Tabla de tipos Gen 9** | Muestra debilidades (`x4`, `x2`), resistencias (`x0.5`, `x0.25`) e inmunidades (`x0`) calculadas al instante. |
+| **Tabla de tipos Gen 9 + Tera activo** | Muestra debilidades (`x4`, `x2`), resistencias (`x0.5`, `x0.25`) e inmunidades (`x0`) al instante. Si el rival está **Teracristalizado** (salvaje Tera del mapa o líder de gimnasio), marca `[ACTIVO]` y recalcula automáticamente las debilidades y counters al **Teratipo puro**, volviendo al tipo base cuando se rompe el cristal. |
 | **IVs ocultos (0–31)** | Visualiza los 6 IVs reales en grid 2×3 con colores por rango, porcentaje total (`0–100%`), conteo de stats al `31` y acento dorado automático en Pokémon **5IV/6IV o Shiny**. |
-| **Probabilidad de captura en vivo** | Lee directamente tu **Bolsa real (`KItem`)** en RAM y calcula el `%` oficial de Gen 9 para las Poké Balls que llevas (`Poke`, `Super`, `Ultra`, `Nido`, `Malla`, `Acopio`, `Veloz T1`, `Ocaso*`, `Master`, etc.), actualizándose al instante cuando baja la vida del rival. |
+| **Probabilidad de captura en vivo + Estado** | Lee directamente tu **Bolsa real (`KItem`)** en RAM y calcula el `%` oficial de Gen 9 para las Poké Balls que llevas (`Poke`, `Super`, `Ultra`, `Nido`, `Malla`, `Acopio`, `Veloz T1`, `Ocaso*`, `Master`, etc.), sumando en tiempo real la bajada de PS, el **bono de estado alterado** (`Dormido/Congelado x2.5`, `Paralizado/Quemado/Envenenado x1.5`) y aviso `Rompe Tera` mientras el cristal siga activo. |
 | **Comparativa contra tus 32 Cajas + Equipo** | Escanea tu colección en memoria y resume en **una sola píldora** si te conviene capturarlo (**Nuevo**, **Mejor que el tuyo (+X IV)**, **SHINY**) u **Omitir** porque ya tienes uno mejor. |
 | **Salvaje vs Entrenador + Mejor Counter** | Diferencia encuentros salvajes y entrenadores (incluso entrenadores de 1 solo Pokémon). En combates contra entrenadores oculta los IVs y recomienda en tiempo real los **2 mejores counters vivos de tu equipo** (eficacia ofensiva `x4`/`x2`, resistencias/inmunidades, nivel y PS actuales), actualizándose si alguno se debilita o si el rival cambia de Pokémon. |
 | **Multi-idioma automático (5 idiomas)** | Auto-detección del idioma de la partida (**ES / EN / FR / IT / DE**) + selector manual en menú (`ZL + R`). |
@@ -78,7 +78,7 @@ El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus
 
 ## Instalación / Installation
 
-Descarga el paquete correspondiente desde la sección [**Releases**](https://github.com/snolls/Pokedex/releases):
+Descarga el paquete correspondiente desde la sección [**Releases**](https://github.com/snolls/PokeHUD-SV/releases):
 
 ### Emuladores (Lichii / Sudachi / Ryujinx / Yuzu)
 1. Descarga **`PokeHUD_Violet_Emulator.zip`** (Púrpura) o **`PokeHUD_Scarlet_Emulator.zip`** (Escarlata).
@@ -96,7 +96,7 @@ Descarga el paquete correspondiente desde la sección [**Releases**](https://git
 ## Arquitectura técnica / Technical Overview
 
 - **Toolchain**: [Hakkun](https://github.com/Martmists-GH/switch-mods) (`SDK_PAST_1300`) + Clang 20 + musl/libc++ + NVN ImGui Backend.
-- **Hooks**: `btl::BattleUnit::Setup`, `btl::BattleUnit::HpMinus`, `pml::pokepara::CoreParam::ctor2`.
+- **Hooks**: `btl::BattleUnit::Setup`, `btl::BattleUnit::HpMinus`, `btl::EventLauncher::Event_CheckDamageAffinity`, `pml::pokepara::CoreParam::ctor2`.
 - **Lectura segura**: Toda lectura de punteros se valida previamente con `hk::svc::QueryMemory`; el descifrado PK9 (`LCG`) y el descifrado del bloque `KItem` (`SCXorShift32`, clave `0x21C9BD44`) se realizan únicamente en buffers locales en stack.
 - **Estructura del repositorio**:
   - `mod_pokehud_es/src/main.cpp` — Inicialización del mod y hooks.
@@ -113,6 +113,7 @@ Descarga el paquete correspondiente desde la sección [**Releases**](https://git
 
 Consulta todos los cambios detallados en [**CHANGELOG.md**](CHANGELOG.md):
 
+- **`v1.2.0`**: Detección de Teracristalización activa (recalcula debilidades y counters al Teratipo puro + aviso `Rompe Tera`) y bono de estado alterado en captura (`Dormido/Congelado x2.5`, `Paralizado/Quemado/Envenenado x1.5`) en los 5 idiomas.
 - **`v1.1.0`**: Modo Entrenador inteligente — oculta IVs en combates contra entrenadores y recomienda los 2 mejores Pokémon vivos de tu equipo (`MEJOR EN TU EQUIPO`) en los 5 idiomas.
 - **`v1.0.1`**: Detección precisa de entrenadores con 1 solo Pokémon sin falsos positivos en salvajes.
 - **`v1.0.0`**: Localización automática en 5 idiomas (`ES / EN / FR / IT / DE`), auto-tema Púrpura/Escarlata, probabilidad de captura desde bolsa real (`KItem`), veredicto simple contra 32 cajas y toggle `L + R`.

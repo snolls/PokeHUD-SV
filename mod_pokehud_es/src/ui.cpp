@@ -70,6 +70,39 @@ static float multiplicadorBall(uint16_t itemId, const DatosEnemigoVivo& vivo) {
     }
 }
 
+static float multiplicadorEstado(EstadoBatalla st) {
+    switch (st) {
+        case ESTADO_DORMIDO:
+        case ESTADO_CONGELADO:  return 2.5f;
+        case ESTADO_PARALIZADO:
+        case ESTADO_QUEMADO:
+        case ESTADO_ENVENENADO: return 1.5f;
+        default:                return 1.0f;
+    }
+}
+
+static const char* etiquetaEstado(EstadoBatalla st, const TextosUI& txt, ImVec4& colOut) {
+    switch (st) {
+        case ESTADO_DORMIDO:
+            colOut = ImVec4(0.45f, 0.65f, 1.00f, 1.0f);
+            return txt.estDormido;
+        case ESTADO_CONGELADO:
+            colOut = ImVec4(0.32f, 0.88f, 0.98f, 1.0f);
+            return txt.estCongelado;
+        case ESTADO_PARALIZADO:
+            colOut = ImVec4(0.98f, 0.82f, 0.20f, 1.0f);
+            return txt.estParalizado;
+        case ESTADO_QUEMADO:
+            colOut = ImVec4(1.00f, 0.45f, 0.25f, 1.0f);
+            return txt.estQuemado;
+        case ESTADO_ENVENENADO:
+            colOut = ImVec4(0.76f, 0.42f, 0.98f, 1.0f);
+            return txt.estEnvenenado;
+        default:
+            return nullptr;
+    }
+}
+
 static int calcularProbCaptura(uint16_t itemId, const DatosEnemigoVivo& vivo, int catchRate) {
     if (itemId == 1) return 100; // Master Ball
     float hpMax = static_cast<float>(vivo.hpMax > 0 ? vivo.hpMax : 1);
@@ -77,10 +110,11 @@ static int calcularProbCaptura(uint16_t itemId, const DatosEnemigoVivo& vivo, in
     if (hpCur > hpMax) hpCur = hpMax;
     if (catchRate < 3) catchRate = 3;
 
-    // Formula oficial Gen 9 (Pokemon Scarlet / Violet)
-    float hpFactor = (3.0f * hpMax - 2.0f * hpCur) / (3.0f * hpMax);
-    float ballMult = multiplicadorBall(itemId, vivo);
-    float a = hpFactor * static_cast<float>(catchRate) * ballMult;
+    // Formula oficial Gen 9 (Pokemon Scarlet / Violet) incluyendo bono de estado (x2.5 / x1.5)
+    float hpFactor   = (3.0f * hpMax - 2.0f * hpCur) / (3.0f * hpMax);
+    float ballMult   = multiplicadorBall(itemId, vivo);
+    float statusMult = multiplicadorEstado(vivo.estado);
+    float a = hpFactor * static_cast<float>(catchRate) * ballMult * statusMult;
     if (a >= 255.0f) return 100;
     if (a <= 0.0f) return 1;
 
@@ -138,10 +172,14 @@ static void dibujarSeccionCaptura(const DatosEnemigoVivo& vivo, int catchRate, I
 
     ImGui::Separator();
     ImGui::TextDisabled("%s", txt.captura);
-    const char* subCap = vivo.bolsa.leida ? txt.tuBolsa : txt.basico;
+    const char* subCap = vivo.teraActiva ? txt.rompeTera : (vivo.bolsa.leida ? txt.tuBolsa : txt.basico);
     float subW = ImGui::CalcTextSize(subCap).x;
     ImGui::SameLine(ImGui::GetWindowWidth() - subW - 14.0f);
-    ImGui::TextDisabled("%s", subCap);
+    if (vivo.teraActiva) {
+        ImGui::TextColored(ImVec4(0.32f, 0.88f, 0.98f, 1.0f), "%s", subCap);
+    } else {
+        ImGui::TextDisabled("%s", subCap);
+    }
 
     if (n == 0) {
         ImGui::TextDisabled("%s", txt.sinBalls);
@@ -184,7 +222,7 @@ static void dibujarSeccionCaptura(const DatosEnemigoVivo& vivo, int catchRate, I
     ImGui::Dummy(ImVec2(fullW, filas * rowH));
 }
 
-static void dibujarMejorCounterEquipo(const DatosEnemigoVivo& vivo, IdiomaHUD lang, const TextosUI& txt) {
+static void dibujarMejorCounterEquipo(const DatosEnemigoVivo& vivo, int defTipo1, int defTipo2, IdiomaHUD lang, const TextosUI& txt) {
     struct CandidatoCounter {
         int monsNo;
         int nivel;
@@ -200,9 +238,9 @@ static void dibujarMejorCounterEquipo(const DatosEnemigoVivo& vivo, IdiomaHUD la
         const auto& a = vivo.equipoAliado[i];
         if (a.monsNo < 1 || a.hpActual <= 0) continue; // ignorar debilitados
 
-        float off1 = multiplicadorTipo(a.tipo1, vivo.tipo1, vivo.tipo2);
+        float off1 = multiplicadorTipo(a.tipo1, defTipo1, defTipo2);
         float off2 = (a.tipo2 >= 0 && a.tipo2 != a.tipo1)
-            ? multiplicadorTipo(a.tipo2, vivo.tipo1, vivo.tipo2)
+            ? multiplicadorTipo(a.tipo2, defTipo1, defTipo2)
             : 0.0f;
         float bestOff = off1 > off2 ? off1 : off2;
 
@@ -211,6 +249,10 @@ static void dibujarMejorCounterEquipo(const DatosEnemigoVivo& vivo, IdiomaHUD la
             ? multiplicadorTipo(vivo.tipo2, a.tipo1, a.tipo2)
             : 0.0f;
         float worstDef = def1 > def2 ? def1 : def2;
+        if (vivo.teraActiva && vivo.teraTipo >= 0 && vivo.teraTipo < 18) {
+            float defTera = multiplicadorTipo(vivo.teraTipo, a.tipo1, a.tipo2);
+            if (defTera > worstDef) worstDef = defTera;
+        }
 
         float sc = 0.0f;
         if (bestOff >= 3.9f)      sc += 120.0f;
@@ -513,6 +555,10 @@ static void dibujarTarjetaHUD() {
                     ImGui::TextDisabled("%s", txt.teraLabel);
                     ImGui::SameLine(0.0f, 4.0f);
                     dibujarPildoraTipo(vivo.teraTipo, lang);
+                    if (vivo.teraActiva) {
+                        ImGui::SameLine(0.0f, 5.0f);
+                        ImGui::TextColored(ImVec4(0.32f, 0.88f, 0.98f, 1.0f), "[%s]", txt.teraActivoTag);
+                    }
                 }
                 ImGui::TextDisabled("%s", nombreNaturalezaLocal(vivo.naturaleza, lang));
                 const char* modoTag = vivo.esEntrenador ? txt.entrenador : txt.salvaje;
@@ -526,12 +572,17 @@ static void dibujarTarjetaHUD() {
 
             ImGui::Spacing();
 
-            // 2. Vida en vivo con barra fina moderna
+            // 2. Vida en vivo + estado alterado activo (Dormido/Congelado x2.5, Paralizado/Quemado/Veneno x1.5)
             float ratio = static_cast<float>(vivo.hpActual) / static_cast<float>(vivo.hpMax > 0 ? vivo.hpMax : 1);
             if (ratio < 0.0f) ratio = 0.0f;
             if (ratio > 1.0f) ratio = 1.0f;
 
             ImGui::TextDisabled("%s", txt.hpLabel);
+            ImVec4 estCol;
+            if (const char* estTxt = etiquetaEstado(vivo.estado, txt, estCol)) {
+                ImGui::SameLine(0.0f, 8.0f);
+                ImGui::TextColored(estCol, "[%s]", estTxt);
+            }
             char hpRight[40];
             std::snprintf(hpRight, sizeof(hpRight), "%d / %d  (%d%%)",
                           vivo.hpActual, vivo.hpMax, static_cast<int>(ratio * 100.0f));
@@ -544,8 +595,10 @@ static void dibujarTarjetaHUD() {
                 ImGui::Spacing();
                 ImGui::Separator();
 
-                // 3. Efectividad (Debilidades / Resistencias)
-                EfectividadDefensiva ef = calcularEfectividad(vivo.tipo1, vivo.tipo2);
+                // 3. Efectividad (usa Teratipo puro si esta teracristalizado, o tipos base si no)
+                int defTipo1 = (vivo.teraActiva && vivo.teraTipo >= 0 && vivo.teraTipo < 18) ? vivo.teraTipo : vivo.tipo1;
+                int defTipo2 = (vivo.teraActiva && vivo.teraTipo >= 0 && vivo.teraTipo < 18) ? NINGUNO : vivo.tipo2;
+                EfectividadDefensiva ef = calcularEfectividad(defTipo1, defTipo2);
 
                 ImGui::TextDisabled("%s", txt.debilContra);
                 dibujarFilaTiposCompacta("x4", ImVec4(1.00f, 0.28f, 0.28f, 1.0f), ef.debil4x, lang);
@@ -567,8 +620,8 @@ static void dibujarTarjetaHUD() {
                 int pct = (juez.total * 100) / 186;
 
                 if (esEntrenador) {
-                    // 4A. Entrenador: ocultar IVs y mostrar mejor counter vivo de tu equipo
-                    dibujarMejorCounterEquipo(vivo, lang, txt);
+                    // 4A. Entrenador: ocultar IVs y mostrar mejor counter vivo de tu equipo (actualizado a Tera si aplica)
+                    dibujarMejorCounterEquipo(vivo, defTipo1, defTipo2, lang, txt);
                 } else {
                     // 4B. Salvaje: IVs reales en Grid 2x3 + probabilidad de captura en vivo
                     ImGui::TextDisabled("%s", txt.genetica);

@@ -166,6 +166,13 @@ struct TextosUI {
     const char* inmuneTag;
     const char* riesgoTag;
     const char* neutroTag;
+    const char* teraActivoTag;
+    const char* rompeTera;
+    const char* estDormido;
+    const char* estCongelado;
+    const char* estParalizado;
+    const char* estQuemado;
+    const char* estEnvenenado;
 };
 
 inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
@@ -210,7 +217,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Resiste",
             "Inmune",
             "Riesgo",
-            "Neutro"
+            "Neutro",
+            "ACTIVO",
+            "Rompe Tera",
+            "DOR x2.5",
+            "CON x2.5",
+            "PAR x1.5",
+            "QUE x1.5",
+            "ENV x1.5"
         },
         // 1: EN (English)
         {
@@ -252,7 +266,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Resists",
             "Immune",
             "Weak",
-            "Neutral"
+            "Neutral",
+            "ACTIVE",
+            "Break Tera",
+            "SLP x2.5",
+            "FRZ x2.5",
+            "PAR x1.5",
+            "BRN x1.5",
+            "PSN x1.5"
         },
         // 2: FR (Francais)
         {
@@ -294,7 +315,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Resiste",
             "Immune",
             "Risque",
-            "Neutre"
+            "Neutre",
+            "ACTIF",
+            "Brise Tera",
+            "SOM x2.5",
+            "GEL x2.5",
+            "PAR x1.5",
+            "BRU x1.5",
+            "PSN x1.5"
         },
         // 3: IT (Italiano)
         {
@@ -336,7 +364,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Resiste",
             "Immune",
             "Rischio",
-            "Neutro"
+            "Neutro",
+            "ATTIVO",
+            "Rompi Tera",
+            "DRM x2.5",
+            "GEL x2.5",
+            "PAR x1.5",
+            "BRU x1.5",
+            "VEL x1.5"
         },
         // 4: DE (Deutsch)
         {
@@ -378,7 +413,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Resistent",
             "Immun",
             "Gefahr",
-            "Neutral"
+            "Neutral",
+            "AKTIV",
+            "Tera brechen",
+            "SLF x2.5",
+            "GFR x2.5",
+            "PAR x1.5",
+            "BRN x1.5",
+            "GFT x1.5"
         }
     };
     int l = static_cast<int>(lang);
