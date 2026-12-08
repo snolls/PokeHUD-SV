@@ -32,6 +32,8 @@ struct SlotEnemigo {
     btl::BattleUnit* unitAlt = nullptr;
     const uint8_t* corePtr = nullptr;
     const uint8_t* corePtrAlt = nullptr;
+    short lastHpUnit = -1;
+    short lastHpAlt = -1;
     uint32_t ec = 0;
     DatosEnemigoVivo datos{};
     bool valido = false;
@@ -268,11 +270,14 @@ static bool intentarDecodificarPK9(const uint8_t* corePtr, const uint8_t* calcPt
     int teraTipo    = (teraOver >= 0 && teraOver < 18) ? teraOver : ((teraOrig >= 0 && teraOrig < 18) ? teraOrig : -1);
 
     const auto& esp = obtenerEspecie(monsNo);
-    g_vivo.monsNo   = monsNo;
-    g_vivo.tipo1    = esp.tipo1;
-    g_vivo.tipo2    = esp.tipo2;
-    g_vivo.teraTipo = teraTipo;
-    g_vivo.nivel    = level;
+    g_vivo.monsNo       = monsNo;
+    g_vivo.tipo1        = esp.tipo1;
+    g_vivo.tipo2        = esp.tipo2;
+    g_vivo.tipoActivo1  = esp.tipo1;
+    g_vivo.tipoActivo2  = esp.tipo2;
+    g_vivo.tipoCambiado = false;
+    g_vivo.teraTipo     = teraTipo;
+    g_vivo.nivel        = level;
     if (maxHp > 0) g_vivo.hpMax = maxHp;
 
     // Orden HUD: PS, Atk, Def, SpA, SpD, Vel
@@ -1076,11 +1081,16 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
     g_vivo.esEntrenador = (slot > 0) || ivsUniformesEntrenador || g_lastDecodedHasOt;
 
     // Pokemon Teracristalizados salvajes fijos del mapa (Wild Tera) tienen Teratipo distinto a sus tipos base
-    // y empiezan el combate ya teracristalizados (Event_CheckDamageAffinity lo actualiza tambien en vivo al romperse o al teracristalizar un lider)
+    // y empiezan el combate ya teracristalizados (Event_CheckDamageAffinity lo actualiza en vivo en CUALQUIER combate)
     g_vivo.teraActiva = (!g_vivo.esEntrenador)
         && (g_vivo.teraTipo >= 0 && g_vivo.teraTipo < 18)
         && (g_vivo.teraTipo != g_vivo.tipo1)
         && (g_vivo.teraTipo != g_vivo.tipo2);
+    if (g_vivo.teraActiva) {
+        g_vivo.tipoActivo1  = g_vivo.teraTipo;
+        g_vivo.tipoActivo2  = -1;
+        g_vivo.tipoCambiado = false;
+    }
 
     compararContraColeccion(unit);
     leerBolsaPokeballsSV(g_vivo.bolsa);
@@ -1090,6 +1100,8 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
     g_enemyTeam[slot].unitAlt    = nullptr;
     g_enemyTeam[slot].corePtr    = g_lastDecodedCorePtr;
     g_enemyTeam[slot].corePtrAlt = nullptr;
+    g_enemyTeam[slot].lastHpUnit = hpCur;
+    g_enemyTeam[slot].lastHpAlt  = -1;
     g_enemyTeam[slot].ec         = g_lastDecodedEc;
     g_enemyTeam[slot].datos      = g_vivo;
     g_enemyTeam[slot].valido     = true;
@@ -1099,6 +1111,9 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
         for (int i = 0; i < g_enemyTeamCount; ++i) {
             g_enemyTeam[i].datos.esEntrenador = true;
             g_enemyTeam[i].datos.teraActiva = false;
+            g_enemyTeam[i].datos.tipoActivo1 = g_enemyTeam[i].datos.tipo1;
+            g_enemyTeam[i].datos.tipoActivo2 = g_enemyTeam[i].datos.tipo2;
+            g_enemyTeam[i].datos.tipoCambiado = false;
         }
     }
 
@@ -1110,6 +1125,9 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
         g_vivo.totalEnemigos = g_enemyTeamCount;
         g_vivo.esEntrenador = true;
         g_vivo.teraActiva = false;
+        g_vivo.tipoActivo1 = g_vivo.tipo1;
+        g_vivo.tipoActivo2 = g_vivo.tipo2;
+        g_vivo.tipoCambiado = false;
     }
 }
 
@@ -1127,10 +1145,55 @@ void refrescarVidaEnVivo() {
         g_vivo.enCombate = false;
         return;
     }
-    auto& f = g_enemyUnit->impl()->fields;
-    if (f.hpMax > 0 && f.hpMax <= 9999 && f.hp >= 0 && f.hp <= f.hpMax) {
-        g_vivo.hpMax = f.hpMax;
-        g_vivo.hpActual = f.hp;
+
+    // Leer PS desde unit principal y unitAlt (detecta dano, curacion, pociones, veneno y quemadura en vivo!)
+    short curHp = -1;
+    short maxHp = -1;
+    if (g_activeSlot >= 0 && g_activeSlot < 6 && g_enemyTeam[g_activeSlot].valido) {
+        auto& sl = g_enemyTeam[g_activeSlot];
+        short hpA = -1, maxA = -1, hpB = -1, maxB = -1;
+        if (sl.unit && isReadable(reinterpret_cast<uintptr_t>(sl.unit), 0x60)) {
+            auto& fa = sl.unit->impl()->fields;
+            if (fa.hpMax > 0 && fa.hpMax <= 9999 && fa.hp >= 0 && fa.hp <= fa.hpMax) {
+                hpA = fa.hp; maxA = fa.hpMax;
+            }
+        }
+        if (sl.unitAlt && isReadable(reinterpret_cast<uintptr_t>(sl.unitAlt), 0x60)) {
+            auto& fb = sl.unitAlt->impl()->fields;
+            if (fb.hpMax > 0 && fb.hpMax <= 9999 && fb.hp >= 0 && fb.hp <= fb.hpMax) {
+                hpB = fb.hp; maxB = fb.hpMax;
+            }
+        }
+
+        // Priorizar la unidad que realmente cambio de PS este frame (cubre curaciones y dano por igual)
+        if (hpA >= 0 && hpB >= 0) {
+            bool chA = (sl.lastHpUnit >= 0 && hpA != sl.lastHpUnit);
+            bool chB = (sl.lastHpAlt  >= 0 && hpB != sl.lastHpAlt);
+            if (chB && !chA) {
+                curHp = hpB; maxHp = maxB; g_enemyUnit = sl.unitAlt;
+            } else if (chA && !chB) {
+                curHp = hpA; maxHp = maxA; g_enemyUnit = sl.unit;
+            } else {
+                curHp = (g_enemyUnit == sl.unitAlt) ? hpB : hpA;
+                maxHp = (g_enemyUnit == sl.unitAlt) ? maxB : maxA;
+            }
+        } else if (hpA >= 0) {
+            curHp = hpA; maxHp = maxA;
+        } else if (hpB >= 0) {
+            curHp = hpB; maxHp = maxB;
+        }
+        if (hpA >= 0) sl.lastHpUnit = hpA;
+        if (hpB >= 0) sl.lastHpAlt  = hpB;
+    } else {
+        auto& f = g_enemyUnit->impl()->fields;
+        if (f.hpMax > 0 && f.hpMax <= 9999 && f.hp >= 0 && f.hp <= f.hpMax) {
+            curHp = f.hp; maxHp = f.hpMax;
+        }
+    }
+
+    if (maxHp > 0 && curHp >= 0) {
+        g_vivo.hpMax = maxHp;
+        g_vivo.hpActual = curHp;
         sincronizarEquipoAliado();
 
         static int s_statusTick = 0;
@@ -1151,17 +1214,18 @@ void refrescarVidaEnVivo() {
             leerBolsaPokeballsSV(g_vivo.bolsa);
         }
 
-        if (f.hp == 0) {
+        if (curHp == 0) {
             // Comprobar si el rival tiene otro Pokemon vivo en su equipo y cambiar automaticamente!
             for (int i = 0; i < g_enemyTeamCount; ++i) {
                 if (i == g_activeSlot || !g_enemyTeam[i].valido) continue;
-                auto* u = g_enemyTeam[i].unit;
-                if (isReadable(reinterpret_cast<uintptr_t>(u), 0x60)) {
+                auto estaVivo = [](btl::BattleUnit* u) -> bool {
+                    if (!u || !isReadable(reinterpret_cast<uintptr_t>(u), 0x60)) return false;
                     auto& uf = u->impl()->fields;
-                    if (uf.hp > 0 && uf.hpMax > 0 && uf.hp <= uf.hpMax) {
-                        activarSlotEnemigo(i);
-                        return;
-                    }
+                    return (uf.hp > 0 && uf.hpMax > 0 && uf.hp <= uf.hpMax);
+                };
+                if (estaVivo(g_enemyTeam[i].unit) || estaVivo(g_enemyTeam[i].unitAlt)) {
+                    activarSlotEnemigo(i);
+                    return;
                 }
             }
             // Todos derrotados: ocultar HUD tras ~3s
@@ -1218,31 +1282,114 @@ HkTrampoline<void, pml::pokepara::CoreParam*, pml::pokepara::InitialSpec*> CoreP
         }
     });
 
+static void aplicarTiposObservados(int obsT1, int obsT2) {
+    if (obsT1 < 0 || obsT1 >= 18) return;
+    if (obsT2 == obsT1) obsT2 = -1;
+
+    g_vivo.tipoActivo1 = obsT1;
+    g_vivo.tipoActivo2 = obsT2;
+
+    bool esBase =
+        (obsT1 == g_vivo.tipo1 && obsT2 == g_vivo.tipo2) ||
+        (obsT2 >= 0 && obsT1 == g_vivo.tipo2 && obsT2 == g_vivo.tipo1);
+
+    // Tera activa si queda en 1 unico tipo igual a teraTipo y difiere del perfil base
+    bool esTera = (obsT2 < 0)
+        && (g_vivo.teraTipo >= 0 && g_vivo.teraTipo < 18)
+        && (obsT1 == g_vivo.teraTipo)
+        && !esBase;
+
+    g_vivo.teraActiva = esTera;
+    g_vivo.tipoCambiado = !esBase && !esTera;
+
+    if (g_activeSlot >= 0 && g_activeSlot < 6 && g_enemyTeam[g_activeSlot].valido) {
+        auto& d = g_enemyTeam[g_activeSlot].datos;
+        d.tipoActivo1  = g_vivo.tipoActivo1;
+        d.tipoActivo2  = g_vivo.tipoActivo2;
+        d.teraActiva   = g_vivo.teraActiva;
+        d.tipoCambiado = g_vivo.tipoCambiado;
+    }
+}
+
+static int buscarSlotPorUnidad(void* ptr) {
+    if (!ptr) return -1;
+    for (int i = 0; i < g_enemyTeamCount; ++i) {
+        if (g_enemyTeam[i].valido &&
+            (g_enemyTeam[i].unit == ptr || g_enemyTeam[i].unitAlt == ptr)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 HkTrampoline<int, void*, void*, void*, uint8_t, uint8_t, bool> EventCheckDamageAffinityHook =
     hk::hook::trampoline([](void* launcher, void* attacker, void* defender, uint8_t wazaType, uint8_t defenderType, bool onlyAttacker) -> int {
         int res = EventCheckDamageAffinityHook.orig(launcher, attacker, defender, wazaType, defenderType, onlyAttacker);
-        if (defender != nullptr && defenderType < 18 && g_vivo.enCombate && g_vivo.coreParamEncontrado) {
-            bool esEnemigoActivo = (defender == g_enemyUnit);
-            if (!esEnemigoActivo && g_activeSlot >= 0 && g_activeSlot < 6 && g_enemyTeam[g_activeSlot].valido) {
-                esEnemigoActivo = (defender == g_enemyTeam[g_activeSlot].unit) ||
-                                  (defender == g_enemyTeam[g_activeSlot].unitAlt);
-            }
-            if (esEnemigoActivo && g_vivo.teraTipo >= 0 && g_vivo.teraTipo < 18) {
-                if (defenderType == g_vivo.teraTipo &&
-                    defenderType != g_vivo.tipo1 && defenderType != g_vivo.tipo2) {
-                    g_vivo.teraActiva = true;
-                    if (g_activeSlot >= 0 && g_activeSlot < 6) {
-                        g_enemyTeam[g_activeSlot].datos.teraActiva = true;
-                    }
-                } else if ((defenderType == g_vivo.tipo1 || defenderType == g_vivo.tipo2) &&
-                           defenderType != g_vivo.teraTipo) {
-                    g_vivo.teraActiva = false;
-                    if (g_activeSlot >= 0 && g_activeSlot < 6) {
-                        g_enemyTeam[g_activeSlot].datos.teraActiva = false;
-                    }
+
+        if (!g_vivo.enCombate || defender == nullptr || defenderType >= 18) {
+            return res;
+        }
+
+        // 1. Detectar cambios de rival en CUALQUIER combate (cambios manuales, Ida y Vuelta, Jefes, Dobles)
+        int defSlot = buscarSlotPorUnidad(defender);
+        if (defSlot < 0 && attacker != nullptr) {
+            // Si el enemigo es quien ataca a un aliado, activar ese slot rival si cambio y salir
+            int atkSlot = buscarSlotPorUnidad(attacker);
+            if (atkSlot >= 0) {
+                if (atkSlot != g_activeSlot) {
+                    activarSlotEnemigo(atkSlot);
                 }
+                return res;
             }
         }
+
+        if (defSlot < 0) {
+            // Posible Fase 2 de Jefe/Dominante o unidad rival nueva en mitad del combate
+            auto* defUnit = reinterpret_cast<btl::BattleUnit*>(defender);
+            if (isReadable(reinterpret_cast<uintptr_t>(defUnit), 0x710) && !esUnidadAliada(defUnit)) {
+                registrarEnemigoEnEquipo(defUnit, nullptr);
+                defSlot = buscarSlotPorUnidad(defender);
+            }
+        }
+
+        if (defSlot < 0) return res;
+        if (defSlot != g_activeSlot) {
+            activarSlotEnemigo(defSlot);
+        }
+
+        if (!g_vivo.coreParamEncontrado) return res;
+
+        // 2. Acumular tipos defensivos reales observados por cada chequeo de movimiento (wazaType):
+        //    Funciona para Tera (off-type y same-type en dual-type), rotura de cristal Tera,
+        //    Anegar/Soak, Mutatipo/Libero, Respiro/Roost, Condena Silvana, Halloween, etc.
+        static void*   s_lastDef  = nullptr;
+        static uint8_t s_lastWaza = 0xFF;
+        static int     s_obsT1    = -1;
+        static int     s_obsT2    = -1;
+
+        int dt = static_cast<int>(defenderType);
+        if (defender != s_lastDef || wazaType != s_lastWaza) {
+            // Al cambiar de movimiento evaluado, confirmar los tipos recopilados del chequeo anterior
+            if (s_lastDef == defender && s_obsT1 >= 0) {
+                aplicarTiposObservados(s_obsT1, s_obsT2);
+            }
+            s_lastDef  = defender;
+            s_lastWaza = wazaType;
+            s_obsT1    = dt;
+            s_obsT2    = -1;
+
+            // Si aparece de golpe un tipo nuevo distinto a sus tipos base (ej. Tera o Anegar), aplicarlo al instante
+            if (dt != g_vivo.tipo1 && dt != g_vivo.tipo2) {
+                aplicarTiposObservados(dt, -1);
+            }
+        } else {
+            // Mismo movimiento evaluando 2o tipo defensivo del mismo rival
+            if (dt != s_obsT1 && s_obsT2 < 0) {
+                s_obsT2 = dt;
+                aplicarTiposObservados(s_obsT1, s_obsT2);
+            }
+        }
+
         return res;
     });
 

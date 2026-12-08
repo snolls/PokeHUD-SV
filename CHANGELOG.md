@@ -2,6 +2,15 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v1.3.0] - 2026-12-08
+### Añadido / Added
+- **Seguimiento universal de cambios en directo en CUALQUIER combate** (Salvaje, Tera Salvaje, Jefe/Dominante, Teraincursión, Líder de Gimnasio, Team Star, Entrenadores y Dobles):
+  - **Cambios dinámicos de tipo en vivo**: detecta en tiempo real Teracristalización (tanto off-type como same-type en Pokémon de doble tipo), rotura del cristal Tera y cambios por movimientos/habilidades (`Anegar`/`Soak`, `Mutatipo`/`Protean`, `Líbero`, `Respiro`/`Roost`, `Cambio Color`, `Reflejo Tipo`, etc.), actualizando al instante tabla defensiva, counters y `Malla`/`Buceo Ball`.
+  - **Detección inmediata de cambios de rival y Fases de Jefe**: sincroniza el HUD al cambiar de Pokémon el rival (cambios manuales, `Ida y Vuelta`, `Voltiocambio`, Dobles) **antes** de elegir ataque, y registra unidades nuevas en mitad del combate (p. ej. Fase 2 de Dominantes/Jefes).
+  - **Sincronización de PS bidireccional (`unit` + `unitAlt`)**: detecta daño, veneno/quemadura, retroceso y **curaciones** (Pociones, Bayas, Recuperación, curas de jefes) en tiempo real.
+
+---
+
 ## [v1.2.0] - 2026-12-08
 ### Añadido / Added
 - **Detección de Teracristalización activa (`[ACTIVO]`)**: detecta automáticamente Pokémon Teracristalizados salvajes del mapa desde el turno 1 y cualquier Teracristalización (o rotura del cristal Tera) en directo vía hook `btl::EventLauncher::Event_CheckDamageAffinity`.

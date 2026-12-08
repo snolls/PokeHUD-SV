@@ -64,6 +64,9 @@ struct DatosEnemigoVivo {
     int hpMax = 1;
     int tipo1 = -1;
     int tipo2 = -1;
+    int tipoActivo1 = -1;
+    int tipoActivo2 = -1;
+    bool tipoCambiado = false;
     int teraTipo = -1;
     int ivs[6] = {0, 0, 0, 0, 0, 0}; // PS, Atk, Def, SpA, SpD, Vel
     int stats[6] = {0, 0, 0, 0, 0, 0};

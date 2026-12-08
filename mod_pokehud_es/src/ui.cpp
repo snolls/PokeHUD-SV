@@ -53,8 +53,10 @@ static ImVec4 colorCaptura(int pct) {
 }
 
 static float multiplicadorBall(uint16_t itemId, const DatosEnemigoVivo& vivo) {
-    bool esAgua  = (vivo.tipo1 == AGUA  || vivo.tipo2 == AGUA);
-    bool esBicho = (vivo.tipo1 == BICHO || vivo.tipo2 == BICHO);
+    int t1 = (vivo.tipoActivo1 >= 0 && vivo.tipoActivo1 < 18) ? vivo.tipoActivo1 : vivo.tipo1;
+    int t2 = (vivo.tipoActivo1 >= 0 && vivo.tipoActivo1 < 18) ? vivo.tipoActivo2 : vivo.tipo2;
+    bool esAgua  = (t1 == AGUA  || t2 == AGUA);
+    bool esBicho = (t1 == BICHO || t2 == BICHO);
     switch (itemId) {
         case 2:  return 2.0f;                                          // Ultra Ball
         case 3:  return 1.5f;                                          // Super / Great Ball
@@ -543,12 +545,20 @@ static void dibujarTarjetaHUD() {
                 ImGui::Text("%s", txt.combateActivo);
             }
 
-            // Tipos + Teratipo + Naturaleza + Salvaje/Entrenador
+            // Tipos activos (refleja cambios en directo por Tera, Anegar/Soak, Mutatipo/Libero, Respiro...)
+            int defTipo1 = (vivo.tipoActivo1 >= 0 && vivo.tipoActivo1 < 18) ? vivo.tipoActivo1 : vivo.tipo1;
+            int defTipo2 = (vivo.tipoActivo1 >= 0 && vivo.tipoActivo1 < 18) ? vivo.tipoActivo2 : vivo.tipo2;
             if (vivo.coreParamEncontrado) {
-                dibujarPildoraTipo(vivo.tipo1, lang);
-                if (vivo.tipo2 != NINGUNO && vivo.tipo2 != vivo.tipo1) {
+                int hdrT1 = vivo.tipoCambiado ? defTipo1 : vivo.tipo1;
+                int hdrT2 = vivo.tipoCambiado ? defTipo2 : vivo.tipo2;
+                dibujarPildoraTipo(hdrT1, lang);
+                if (hdrT2 != NINGUNO && hdrT2 != hdrT1) {
                     ImGui::SameLine(0.0f, 5.0f);
-                    dibujarPildoraTipo(vivo.tipo2, lang);
+                    dibujarPildoraTipo(hdrT2, lang);
+                }
+                if (vivo.tipoCambiado) {
+                    ImGui::SameLine(0.0f, 4.0f);
+                    ImGui::TextColored(ImVec4(0.32f, 0.88f, 0.98f, 1.0f), "*");
                 }
                 if (vivo.teraTipo >= 0 && vivo.teraTipo < 18) {
                     ImGui::SameLine(0.0f, 8.0f);
@@ -595,9 +605,7 @@ static void dibujarTarjetaHUD() {
                 ImGui::Spacing();
                 ImGui::Separator();
 
-                // 3. Efectividad (usa Teratipo puro si esta teracristalizado, o tipos base si no)
-                int defTipo1 = (vivo.teraActiva && vivo.teraTipo >= 0 && vivo.teraTipo < 18) ? vivo.teraTipo : vivo.tipo1;
-                int defTipo2 = (vivo.teraActiva && vivo.teraTipo >= 0 && vivo.teraTipo < 18) ? NINGUNO : vivo.tipo2;
+                // 3. Efectividad (usa tipos defensivos activos en tiempo real en cualquier combate)
                 EfectividadDefensiva ef = calcularEfectividad(defTipo1, defTipo2);
 
                 ImGui::TextDisabled("%s", txt.debilContra);

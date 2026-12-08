@@ -55,7 +55,8 @@ El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus
 | Característica | Detalle |
 |---|---|
 | **Datos en tiempo real desde RAM** | Lee directamente las estructuras PK9 descifradas en memoria local (sin modificar la RAM del juego): especie (`#001–#1025`), nivel, naturaleza, Tera Tipo, Shiny y barra de PS en vivo. |
-| **Tabla de tipos Gen 9 + Tera activo** | Muestra debilidades (`x4`, `x2`), resistencias (`x0.5`, `x0.25`) e inmunidades (`x0`) al instante. Si el rival está **Teracristalizado** (salvaje Tera del mapa o líder de gimnasio), marca `[ACTIVO]` y recalcula automáticamente las debilidades y counters al **Teratipo puro**, volviendo al tipo base cuando se rompe el cristal. |
+| **Cambios en directo (todo tipo de combate)** | Funciona en **Salvaje, Tera Salvaje, Jefes/Dominantes, Teraincursiones, Líderes, Team Star y Entrenadores**: detecta en vivo Teracristalización (off-type y same-type), rotura de cristal Tera, cambios de tipo por ataques/habilidades (`Anegar`, `Mutatipo`, `Respiro`...), cambios de Pokémon rival antes de atacar, nuevas fases de jefes, curaciones y estados alterados. |
+| **Tabla de tipos Gen 9 + Tera activo** | Muestra debilidades (`x4`, `x2`), resistencias (`x0.5`, `x0.25`) e inmunidades (`x0`) al instante usando siempre los tipos defensivos activos del rival (base, Teratipo puro o tipo alterado en combate). |
 | **IVs ocultos (0–31)** | Visualiza los 6 IVs reales en grid 2×3 con colores por rango, porcentaje total (`0–100%`), conteo de stats al `31` y acento dorado automático en Pokémon **5IV/6IV o Shiny**. |
 | **Probabilidad de captura en vivo + Estado** | Lee directamente tu **Bolsa real (`KItem`)** en RAM y calcula el `%` oficial de Gen 9 para las Poké Balls que llevas (`Poke`, `Super`, `Ultra`, `Nido`, `Malla`, `Acopio`, `Veloz T1`, `Ocaso*`, `Master`, etc.), sumando en tiempo real la bajada de PS, el **bono de estado alterado** (`Dormido/Congelado x2.5`, `Paralizado/Quemado/Envenenado x1.5`) y aviso `Rompe Tera` mientras el cristal siga activo. |
 | **Comparativa contra tus 32 Cajas + Equipo** | Escanea tu colección en memoria y resume en **una sola píldora** si te conviene capturarlo (**Nuevo**, **Mejor que el tuyo (+X IV)**, **SHINY**) u **Omitir** porque ya tienes uno mejor. |
@@ -113,6 +114,7 @@ Descarga el paquete correspondiente desde la sección [**Releases**](https://git
 
 Consulta todos los cambios detallados en [**CHANGELOG.md**](CHANGELOG.md):
 
+- **`v1.3.0`**: Motor universal de seguimiento en directo para cualquier combate (Salvaje, Tera Salvaje, Jefes/Dominantes, Raids, Entrenadores y Dobles): cambios dinámicos de tipo (`Tera`, rotura de cristal, `Anegar`, `Mutatipo`, `Respiro`...), cambios de rival antes de elegir ataque, nuevas fases de jefes y PS bidireccional (daño + curaciones).
 - **`v1.2.0`**: Detección de Teracristalización activa (recalcula debilidades y counters al Teratipo puro + aviso `Rompe Tera`) y bono de estado alterado en captura (`Dormido/Congelado x2.5`, `Paralizado/Quemado/Envenenado x1.5`) en los 5 idiomas.
 - **`v1.1.0`**: Modo Entrenador inteligente — oculta IVs en combates contra entrenadores y recomienda los 2 mejores Pokémon vivos de tu equipo (`MEJOR EN TU EQUIPO`) en los 5 idiomas.
 - **`v1.0.1`**: Detección precisa de entrenadores con 1 solo Pokémon sin falsos positivos en salvajes.
