@@ -4,6 +4,7 @@
 #include "pokedex_full_es.h"
 #include "abilities_local.h"
 #include "moves_local.h"
+#include "route_guide.h"
 #include "i18n.h"
 #include "battle_reader.h"
 
@@ -17,6 +18,8 @@ using namespace pokehud;
 static bool g_temaPurpura = true;
 static bool g_temaAutoInit = false;
 static bool g_hudVisible = true;
+static bool g_rutaVisible = false; // Oculta por defecto (toggle L + D-Pad Abajo)
+static int  g_rutaPasoSel = -1;    // -1 = seguir Siguiente Paso automatico
 static int  g_idiomaOverride = -1; // -1 = Auto (idioma del juego), 0..4 = ES/EN/FR/IT/DE
 
 static IdiomaHUD obtenerIdiomaActivo() {
@@ -499,6 +502,339 @@ static float drawTrainerSection(ImDrawList* dl, float x0, float y, float hudW,
     return y + mostrar * (rowH + rowGap) + 2.0f;
 }
 
+static const char* etiquetaCategoriaRuta(CategoriaPaso cat, ImU32& bgOut, ImU32& bdOut) {
+    switch (cat) {
+        case CAT_GYM:   bgOut = IM_COL32(30, 118, 198, 210); bdOut = IM_COL32(96, 192, 255, 200); return "GYM";
+        case CAT_TITAN: bgOut = IM_COL32(168, 92, 24, 210);  bdOut = IM_COL32(255, 178, 72, 200); return "TITAN";
+        case CAT_STAR:  bgOut = IM_COL32(162, 34, 88, 210);  bdOut = IM_COL32(255, 108, 172, 200); return "STAR";
+        case CAT_STORY: bgOut = IM_COL32(106, 58, 198, 210); bdOut = IM_COL32(182, 140, 255, 200); return "MAIN";
+        case CAT_DLC1:  bgOut = IM_COL32(16, 134, 128, 210); bdOut = IM_COL32(82, 240, 224, 200); return "DLC1";
+        case CAT_DLC2:  bgOut = IM_COL32(36, 86, 196, 210);  bdOut = IM_COL32(116, 176, 255, 200); return "DLC2";
+        default:        bgOut = IM_COL32(158, 118, 20, 210); bdOut = IM_COL32(255, 216, 78, 200); return "POST";
+    }
+}
+
+static void dibujarGuiaRutaNativa(ImVec4 acento, IdiomaHUD lang, const TextosUI& txt) {
+    int totalPasos = 0;
+    const PasoRuta* pasos = obtenerPasosRuta(totalPasos);
+    if (!pasos || totalPasos <= 0) return;
+
+    auto& guia = obtenerEstadoGuia();
+
+    // Navegacion rapida mientras la guia esta abierta:
+    // L + Izq/Der = explorar pasos | L + Arriba = marcar/desmarcar manualmente
+    if (InputUtil::isHoldL()) {
+        int cur = (g_rutaPasoSel >= 0 && g_rutaPasoSel < totalPasos) ? g_rutaPasoSel : guia.siguientePasoIdx;
+        if (InputUtil::isPressPadLeft()) {
+            g_rutaPasoSel = (cur > 0) ? (cur - 1) : (totalPasos - 1);
+            actualizarGuiaRuta(g_rutaPasoSel, false);
+        } else if (InputUtil::isPressPadRight()) {
+            g_rutaPasoSel = (cur + 1) % totalPasos;
+            actualizarGuiaRuta(g_rutaPasoSel, false);
+        } else if (InputUtil::isPressPadUp()) {
+            alternarManualPaso(cur);
+        }
+    }
+
+    actualizarGuiaRuta(g_rutaPasoSel, false);
+    int selIdx = (g_rutaPasoSel >= 0 && g_rutaPasoSel < totalPasos) ? g_rutaPasoSel : guia.siguientePasoIdx;
+    const PasoRuta& paso = pasos[selIdx];
+
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    if (!dl) return;
+
+    float dispW = ImGui::GetIO().DisplaySize.x;
+    if (dispW < 640.0f) dispW = 1280.0f;
+
+    const float panelW = 344.0f;
+    const float x0 = dispW - panelW - 24.0f;
+    const float yStart = 18.0f;
+    const float lineH = ImGui::GetTextLineHeight();
+    float y = yStart;
+    int lIdx = static_cast<int>(lang);
+    if (lIdx < 0 || lIdx >= LANG_COUNT) lIdx = LANG_EN;
+
+    // 1. CABECERA SUPERIOR: RUTA PALDEA + DLC   [FASE]   6/35
+    addTextShadow(dl, ImVec2(x0, y), IM_COL32(250, 252, 255, 255), txt.rutaTitulo);
+    char progTxt[16];
+    std::snprintf(progTxt, sizeof(progTxt), "%d/%d", guia.totalCompletados, totalPasos);
+    float progW = ImGui::CalcTextSize(progTxt).x;
+    addTextShadow(dl, ImVec2(x0 + panelW - progW, y), toU32(acento), progTxt);
+
+    const char* faseNom = txt.rutaFases[static_cast<int>(paso.fase)];
+    float faseW = ImGui::CalcTextSize(faseNom).x + 12.0f;
+    ImU32 faseBg = IM_COL32(24, 30, 52, 205);
+    if (paso.fase == FASE_DLC1) faseBg = IM_COL32(14, 96, 94, 205);
+    else if (paso.fase == FASE_DLC2) faseBg = IM_COL32(24, 62, 148, 205);
+    else if (paso.fase == FASE_POST) faseBg = IM_COL32(130, 96, 16, 205);
+    drawPill(dl, x0 + panelW - progW - faseW - 8.0f, y - 2.0f, faseNom, faseBg, IM_COL32(242, 248, 255, 255), 6.0f, 2.0f, IM_COL32(255, 255, 255, 70));
+    y += lineH + 6.0f;
+
+    // 2. BARRA DE PROGRESO GLOBAL
+    float frac = static_cast<float>(guia.totalCompletados) / static_cast<float>(totalPasos);
+    if (frac < 0.0f) frac = 0.0f;
+    if (frac > 1.0f) frac = 1.0f;
+    dl->AddRectFilled(ImVec2(x0, y), ImVec2(x0 + panelW, y + 5.0f), IM_COL32(8, 12, 22, 185), 2.5f);
+    if (frac > 0.01f) {
+        float fw = panelW * frac;
+        if (fw < 6.0f) fw = 6.0f;
+        dl->AddRectFilled(ImVec2(x0, y), ImVec2(x0 + fw, y + 5.0f), toU32(acento), 2.5f);
+    }
+    y += 11.0f;
+
+    // 3. TARJETA TACTICA DEL PASO DESTACADO (SIGUIENTE PASO / SELECCIONADO)
+    float cardTop = y;
+    // Calcular contenido en orden y dibujar fondo translucido primero? No: DrawList soporta Channels o medir antes.
+    // Mas limpio: dibujar fondo con splitter de 2 canales para que el cristal quede exacto detras!
+    dl->ChannelsSplit(2);
+    dl->ChannelsSetCurrent(1);
+
+    float cx0 = x0 + 10.0f;
+    float cw  = panelW - 20.0f;
+    y += 8.0f;
+
+    // Fila 3.1: Badge estado (SIGUIENTE PASO / COMPLETADO / VISTA PREVIA) + Categoria + #Num + Nv.X-Y
+    bool esDone = guia.completado[selIdx];
+    bool esNext = (selIdx == guia.siguientePasoIdx && !esDone);
+    const char* stLbl = esDone ? txt.rutaCompletado : (esNext ? txt.rutaSiguiente : txt.rutaVistaPrevia);
+    ImU32 stBg = esDone ? IM_COL32(16, 126, 82, 220) : (esNext ? toU32(ImVec4(acento.x * 0.78f, acento.y * 0.78f, acento.z * 0.78f, 0.92f)) : IM_COL32(24, 96, 148, 215));
+    ImU32 stBd = esDone ? IM_COL32(82, 246, 178, 220) : (esNext ? toU32(acento) : IM_COL32(110, 210, 255, 210));
+    float stW = drawPill(dl, cx0, y - 1.0f, stLbl, stBg, IM_COL32(255, 255, 255, 255), 6.0f, 1.5f, stBd);
+
+    ImU32 catBg, catBd;
+    const char* catLbl = etiquetaCategoriaRuta(paso.cat, catBg, catBd);
+    drawPill(dl, cx0 + stW + 5.0f, y - 1.0f, catLbl, catBg, IM_COL32(255, 255, 255, 255), 5.0f, 1.5f, catBd);
+
+    char nvBuf[24];
+    if (paso.nvMin == paso.nvMax) {
+        std::snprintf(nvBuf, sizeof(nvBuf), txt.lvlFmt, static_cast<int>(paso.nvMin));
+    } else {
+        char baseMin[16];
+        std::snprintf(baseMin, sizeof(baseMin), txt.lvlFmt, static_cast<int>(paso.nvMin));
+        std::snprintf(nvBuf, sizeof(nvBuf), "%s-%d", baseMin, static_cast<int>(paso.nvMax));
+    }
+    float nvW = ImGui::CalcTextSize(nvBuf).x;
+    addTextShadow(dl, ImVec2(cx0 + cw - nvW, y), IM_COL32(255, 224, 96, 255), nvBuf);
+    y += lineH + 7.0f;
+
+    // Fila 3.2: #Num + Titulo del paso
+    char titBuf[72];
+    std::snprintf(titBuf, sizeof(titBuf), "#%d %s", static_cast<int>(paso.num), paso.titulo[lIdx]);
+    addTextShadow(dl, ImVec2(cx0, y), IM_COL32(252, 254, 255, 255), titBuf);
+    y += lineH + 4.0f;
+
+    // Fila 3.3: Lider/Jefe + comparativa de nivel medio de tu equipo
+    const char* liderTxt = paso.lider[lIdx];
+    char liderDyn[64];
+    if (paso.aceScarlet != paso.aceViolet && paso.aceScarlet > 0 && paso.aceViolet > 0) {
+        int aceVer = esJuegoEscarlataSV() ? paso.aceScarlet : paso.aceViolet;
+        std::snprintf(liderDyn, sizeof(liderDyn), "%s", obtenerNombreEspecie(aceVer, lIdx));
+        liderTxt = liderDyn;
+    }
+    addTextShadow(dl, ImVec2(cx0, y), IM_COL32(198, 212, 236, 240), liderTxt);
+
+    if (guia.nivelMedioEquipo > 0) {
+        int diff = guia.nivelMedioEquipo - static_cast<int>(paso.nvMin);
+        char eqBuf[36];
+        char lvPart[24];
+        std::snprintf(lvPart, sizeof(lvPart), txt.rutaTuNvFmt, guia.nivelMedioEquipo);
+        ImU32 lvCol = IM_COL32(72, 244, 166, 255);
+        if (diff >= -1) {
+            std::snprintf(eqBuf, sizeof(eqBuf), "%s (%s)", lvPart, txt.rutaListo);
+        } else {
+            std::snprintf(eqBuf, sizeof(eqBuf), "%s (%d)", lvPart, diff);
+            lvCol = (diff <= -5) ? IM_COL32(255, 112, 112, 255) : IM_COL32(255, 206, 68, 255);
+        }
+        float eqW = ImGui::CalcTextSize(eqBuf).x;
+        addTextShadow(dl, ImVec2(cx0 + cw - eqW, y), lvCol, eqBuf);
+    }
+    y += lineH + 6.0f;
+
+    // Fila 3.4: Tipos del jefe + Tera Tipo
+    {
+        float tx = cx0;
+        if (paso.tipo1 >= 0 && paso.tipo1 < 18) {
+            tx += drawTypePill(dl, tx, y, paso.tipo1, lang) + 4.0f;
+            if (paso.tipo2 >= 0 && paso.tipo2 < 18 && paso.tipo2 != paso.tipo1) {
+                tx += drawTypePill(dl, tx, y, paso.tipo2, lang) + 4.0f;
+            }
+        } else {
+            tx += drawPill(dl, tx, y, txt.rutaMixto, IM_COL32(82, 92, 118, 215), IM_COL32(240, 246, 255, 255)) + 4.0f;
+        }
+        if (paso.teraTipo >= 0 && paso.teraTipo < 18) {
+            tx += 4.0f;
+            addTextShadow(dl, ImVec2(tx, y + 2.0f), IM_COL32(198, 212, 236, 230), txt.teraLabel);
+            tx += ImGui::CalcTextSize(txt.teraLabel).x + 4.0f;
+            drawTypePill(dl, tx, y, paso.teraTipo, lang);
+        }
+        y += lineH + 8.0f;
+    }
+
+    // Fila 3.5: Debilidades clave (x4/x2) e inmunidad habilidad (ej. Levitacion Mismagius / Geofagia Orthworm)
+    {
+        int defT1 = (paso.teraTipo >= 0 && paso.teraTipo < 18) ? paso.teraTipo : paso.tipo1;
+        int defT2 = (paso.teraTipo >= 0 && paso.teraTipo < 18) ? -1 : paso.tipo2;
+        if (defT1 >= 0 && defT1 < 18) {
+            EfectividadDefensiva ef = calcularEfectividad(defT1, defT2);
+            int abInm = paso.abInmuneTipo;
+            if (abInm >= 0 && abInm < 18) {
+                ef.debil4x.erase(std::remove(ef.debil4x.begin(), ef.debil4x.end(), abInm), ef.debil4x.end());
+                ef.debil2x.erase(std::remove(ef.debil2x.begin(), ef.debil2x.end(), abInm), ef.debil2x.end());
+                if (std::find(ef.inmune0x.begin(), ef.inmune0x.end(), abInm) == ef.inmune0x.end()) {
+                    ef.inmune0x.push_back(abInm);
+                }
+            }
+            y = drawTypeRow(dl, cx0, y, cw, "x4", IM_COL32(255, 84, 84, 255), ef.debil4x, lang);
+            y = drawTypeRow(dl, cx0, y, cw, "x2", IM_COL32(255, 168, 64, 255), ef.debil2x, lang);
+            if (abInm >= 0) {
+                y = drawTypeRow(dl, cx0, y, cw, "x0", IM_COL32(198, 210, 228, 255), ef.inmune0x, lang, abInm);
+            }
+        }
+    }
+
+    drawHairline(dl, cx0, y, cw);
+    y += 6.0f;
+
+    // Fila 3.6: TUS MEJORES POKEMON (escaneados de Equipo + 32 Cajas!)
+    addTextShadow(dl, ImVec2(cx0, y), IM_COL32(204, 218, 240, 235), txt.rutaTusMejores);
+    float ecW = ImGui::CalcTextSize(txt.rutaEquipoCajas).x;
+    addTextShadow(dl, ImVec2(cx0 + cw - ecW, y), IM_COL32(180, 196, 224, 220), txt.rutaEquipoCajas);
+    y += lineH + 4.0f;
+
+    if (guia.topPropiosCount == 0) {
+        addTextShadow(dl, ImVec2(cx0, y), IM_COL32(182, 196, 220, 220), txt.rutaSinPropios);
+        y += lineH + 5.0f;
+    } else {
+        float rowH = lineH + 7.0f;
+        for (int i = 0; i < guia.topPropiosCount && i < 3; ++i) {
+            const auto& c = guia.topPropios[i];
+            ImU32 rbg = (i == 0) ? IM_COL32(16, 52, 40, 195) : IM_COL32(18, 24, 40, 165);
+            dl->AddRectFilled(ImVec2(cx0, y), ImVec2(cx0 + cw, y + rowH), rbg, 5.0f);
+            if (i == 0) {
+                dl->AddRectFilled(ImVec2(cx0, y + 2.0f), ImVec2(cx0 + 3.0f, y + rowH - 2.0f), IM_COL32(62, 240, 158, 255), 1.5f);
+            }
+
+            const char* pNom = obtenerNombreEspecie(c.monsNo, lIdx);
+            char leftBuf[48];
+            std::snprintf(leftBuf, sizeof(leftBuf), "#%d %s", i + 1, pNom);
+            addTextShadow(dl, ImVec2(cx0 + 7.0f, y + 3.0f), (i == 0) ? IM_COL32(250, 252, 255, 255) : IM_COL32(216, 226, 242, 255), leftBuf);
+
+            float lw = ImGui::CalcTextSize(leftBuf).x;
+            char nvP[24];
+            char lvShort[16];
+            std::snprintf(lvShort, sizeof(lvShort), txt.lvlFmt, c.nivel);
+            std::snprintf(nvP, sizeof(nvP), "%s [%s]", lvShort, c.enEquipo ? txt.rutaEqTag : txt.rutaPcTag);
+            ImU32 tagCol = c.enEquipo ? IM_COL32(118, 224, 255, 245) : IM_COL32(174, 188, 214, 225);
+            addTextShadow(dl, ImVec2(cx0 + 7.0f + lw + 6.0f, y + 3.0f), tagCol, nvP);
+
+            const char* offTxt = "x1";
+            if (c.bestOff >= 3.9f)      offTxt = "x4";
+            else if (c.bestOff >= 1.9f) offTxt = "x2";
+            else if (c.bestOff < 0.01f) offTxt = "x0";
+            else if (c.bestOff <= 0.6f) offTxt = "x0.5";
+
+            const char* defTxt = txt.neutroTag;
+            if (c.worstDef < 0.01f)      defTxt = txt.inmuneTag;
+            else if (c.worstDef <= 0.6f) defTxt = txt.resisteTag;
+            else if (c.worstDef >= 1.9f) defTxt = txt.riesgoTag;
+
+            char rtBuf[32];
+            if (paso.tipo1 >= 0) {
+                std::snprintf(rtBuf, sizeof(rtBuf), "%s %s", offTxt, defTxt);
+            } else {
+                std::snprintf(rtBuf, sizeof(rtBuf), "%s", c.enEquipo ? txt.rutaListo : lvShort);
+            }
+            float rw = ImGui::CalcTextSize(rtBuf).x;
+            ImU32 rCol = IM_COL32(188, 204, 228, 255);
+            if (paso.tipo1 >= 0) {
+                if (c.bestOff >= 1.9f && c.worstDef <= 1.1f) rCol = IM_COL32(68, 244, 162, 255);
+                else if (c.bestOff >= 1.9f) rCol = IM_COL32(255, 214, 62, 255);
+                else if (c.worstDef >= 1.9f) rCol = IM_COL32(255, 114, 114, 255);
+            } else {
+                rCol = IM_COL32(118, 224, 255, 255);
+            }
+            addTextShadow(dl, ImVec2(cx0 + cw - rw - 7.0f, y + 3.0f), rCol, rtBuf);
+            y += rowH + 3.0f;
+        }
+    }
+
+    // Fila 3.7: Sugeridos capturables + Recompensa/Desbloqueo
+    char sugBuf[96];
+    std::snprintf(sugBuf, sizeof(sugBuf), "%s %s, %s, %s",
+                  txt.rutaSugeridos,
+                  obtenerNombreEspecie(paso.sugeridos[0], lIdx),
+                  obtenerNombreEspecie(paso.sugeridos[1], lIdx),
+                  obtenerNombreEspecie(paso.sugeridos[2], lIdx));
+    addTextShadow(dl, ImVec2(cx0, y + 1.0f), IM_COL32(206, 220, 242, 235), sugBuf);
+    y += lineH + 4.0f;
+
+    char rewBuf[96];
+    std::snprintf(rewBuf, sizeof(rewBuf), "%s %s", txt.rutaPremio, paso.premio[lIdx]);
+    addTextShadow(dl, ImVec2(cx0, y), IM_COL32(255, 220, 96, 255), rewBuf);
+    y += lineH + 9.0f;
+
+    float cardBot = y;
+    // Dibujar fondo de cristal translucido de la tarjeta en el canal 0 (detras del texto)
+    dl->ChannelsSetCurrent(0);
+    dl->AddRectFilled(ImVec2(x0, cardTop), ImVec2(x0 + panelW, cardBot), IM_COL32(10, 14, 24, 192), 8.0f);
+    dl->AddRect(ImVec2(x0, cardTop), ImVec2(x0 + panelW, cardBot), toU32(ImVec4(acento.x, acento.y, acento.z, 0.72f)), 8.0f);
+    dl->ChannelsMerge();
+
+    y += 7.0f;
+
+    // 4. MINI-LINEA DE TIEMPO COMPACTA (5 pasos alrededor del seleccionado)
+    int winStart = selIdx - 1;
+    if (winStart < 0) winStart = 0;
+    if (winStart + 5 > totalPasos) winStart = totalPasos - 5;
+    if (winStart < 0) winStart = 0;
+
+    float itemH = lineH + 6.0f;
+    for (int i = winStart; i < winStart + 5 && i < totalPasos; ++i) {
+        const PasoRuta& it = pasos[i];
+        bool isSel  = (i == selIdx);
+        bool isDone = guia.completado[i];
+        bool isNxt  = (i == guia.siguientePasoIdx && !isDone);
+
+        ImU32 ibg = isSel ? IM_COL32(28, 34, 58, 210) : IM_COL32(10, 14, 24, 160);
+        ImU32 ibd = isSel ? toU32(acento) : (isDone ? IM_COL32(52, 224, 148, 80) : IM_COL32(255, 255, 255, 32));
+        dl->AddRectFilled(ImVec2(x0, y), ImVec2(x0 + panelW, y + itemH), ibg, 5.0f);
+        dl->AddRect(ImVec2(x0, y), ImVec2(x0 + panelW, y + itemH), ibd, 5.0f);
+
+        // Indicador de estado izquierdo: [OK] verde / > acento / punto gris
+        const char* mk = isDone ? "[OK]" : (isNxt ? ">>" : " - ");
+        ImU32 mkCol = isDone ? IM_COL32(68, 244, 162, 255) : (isNxt ? toU32(acento) : IM_COL32(150, 166, 196, 220));
+        addTextShadow(dl, ImVec2(x0 + 6.0f, y + 3.0f), mkCol, mk);
+
+        // Puntito del color del tipo
+        if (it.tipo1 >= 0 && it.tipo1 < 18) {
+            const auto& tm = TIPOS_ES[it.tipo1];
+            dl->AddCircleFilled(ImVec2(x0 + 38.0f, y + itemH * 0.5f), 4.0f, toU32(ImVec4(tm.color.r, tm.color.g, tm.color.b, 1.0f)));
+        } else {
+            dl->AddCircleFilled(ImVec2(x0 + 38.0f, y + itemH * 0.5f), 4.0f, IM_COL32(160, 174, 200, 220));
+        }
+
+        char rowTit[56];
+        std::snprintf(rowTit, sizeof(rowTit), "#%d %s", static_cast<int>(it.num), it.titulo[lIdx]);
+        ImU32 tCol = isSel ? IM_COL32(252, 254, 255, 255) : (isDone ? IM_COL32(168, 214, 192, 225) : IM_COL32(204, 216, 236, 235));
+        addTextShadow(dl, ImVec2(x0 + 47.0f, y + 3.0f), tCol, rowTit);
+
+        char lvS[16];
+        std::snprintf(lvS, sizeof(lvS), txt.lvlFmt, static_cast<int>(it.nvMin));
+        float lsw = ImGui::CalcTextSize(lvS).x;
+        addTextShadow(dl, ImVec2(x0 + panelW - lsw - 7.0f, y + 3.0f), IM_COL32(190, 206, 232, 230), lvS);
+
+        y += itemH + 3.0f;
+    }
+
+    // 5. PIE CONTROLES
+    float fw = ImGui::CalcTextSize(txt.rutaPieControles).x;
+    addTextShadow(dl, ImVec2(x0 + (panelW - fw) * 0.5f, y + 1.0f), IM_COL32(196, 212, 236, 210), txt.rutaPieControles);
+    y += lineH + 3.0f;
+
+    // Franja vertical luminosa en el borde derecho (identidad visual v2.0!)
+    dl->AddRectFilled(ImVec2(x0 + panelW + 6.0f, yStart + 2.0f), ImVec2(x0 + panelW + 9.0f, y - 2.0f), toU32(acento), 2.0f);
+}
+
 static void dibujarMenuConfigFlotante(float x, float y, ImVec4 acento, IdiomaHUD lang, const TextosUI& txt, bool enCombate) {
     ImGuiStyle& s = ImGui::GetStyle();
     s.WindowRounding   = 8.0f;
@@ -521,7 +857,7 @@ static void dibujarMenuConfigFlotante(float x, float y, ImVec4 acento, IdiomaHUD
 
     if (ImGui::Begin("##PokeHUD_Cfg", nullptr, flags)) {
         if (!enCombate) {
-            ImGui::TextColored(acento, "POKEHUD SV v2.0");
+            ImGui::TextColored(acento, "POKEHUD SV");
             ImGui::TextDisabled("%s", txt.listo);
         }
         if (ImGui::SmallButton(g_temaPurpura ? txt.temaPurpura : txt.temaEscarlata)) {
@@ -561,6 +897,18 @@ static void dibujarHUDNativo() {
         g_hudVisible = !g_hudVisible;
     }
 
+    // L + D-Pad Abajo: mostrar / ocultar Guia de Ruta (oculta por defecto)
+    bool toggleRuta =
+        (InputUtil::isHoldL() && InputUtil::isPressPadDown()) ||
+        (InputUtil::isHoldPadDown() && InputUtil::isPressL());
+    if (toggleRuta) {
+        g_rutaVisible = !g_rutaVisible;
+        if (g_rutaVisible) {
+            g_rutaPasoSel = -1;
+            actualizarGuiaRuta(-1, true);
+        }
+    }
+
     IdiomaHUD lang = obtenerIdiomaActivo();
     const TextosUI& txt = obtenerTextos(lang);
 
@@ -574,6 +922,9 @@ static void dibujarHUDNativo() {
 
     bool enCombate = vivo.detectado && vivo.enCombate;
     if (!enCombate) {
+        if (g_rutaVisible) {
+            dibujarGuiaRutaNativa(acento, lang, txt);
+        }
         if (modoMenu) {
             dibujarMenuConfigFlotante(24.0f, 20.0f, acento, lang, txt, false);
         }

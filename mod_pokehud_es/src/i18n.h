@@ -180,6 +180,23 @@ struct TextosUI {
     const char* velEmpate;
     const char* peligroLabel;
     const char* inmuneLabel;
+    // Guia de Ruta (v2.1.0)
+    const char* rutaTitulo;
+    const char* rutaSiguiente;
+    const char* rutaCompletado;
+    const char* rutaVistaPrevia;
+    const char* rutaFases[4];
+    const char* rutaMixto;
+    const char* rutaTusMejores;
+    const char* rutaEquipoCajas;
+    const char* rutaSugeridos;
+    const char* rutaPremio;
+    const char* rutaEqTag;
+    const char* rutaPcTag;
+    const char* rutaListo;
+    const char* rutaTuNvFmt;
+    const char* rutaPieControles;
+    const char* rutaSinPropios;
 };
 
 inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
@@ -238,7 +255,23 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "RIVAL PRIMERO",
             "VEL =",
             "PELIGRO:",
-            "INMUNE"
+            "INMUNE",
+            "RUTA PALDEA + DLC",
+            "SIGUIENTE PASO",
+            "COMPLETADO",
+            "VISTA PREVIA",
+            {"PALDEA", "DLC 1 NOROTEO", "DLC 2 ARANDANO", "POST-GAME"},
+            "Mixto",
+            "TUS MEJORES",
+            "Equipo + Cajas",
+            "Sugeridos:",
+            "Desbloquea:",
+            "EQ",
+            "PC",
+            "Listo",
+            "Tu equipo: Nv.%d",
+            "L+Abj: Cerrar | L+Izq/Der: Ver | L+Arr: OK",
+            "Escaneando tus cajas..."
         },
         // 1: EN (English)
         {
@@ -294,7 +327,23 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "FOE FIRST",
             "SPD =",
             "DANGER:",
-            "IMMUNE"
+            "IMMUNE",
+            "PALDEA + DLC ROUTE",
+            "NEXT STEP",
+            "COMPLETED",
+            "PREVIEW",
+            {"PALDEA", "DLC 1 KITAKAMI", "DLC 2 BLUEBERRY", "POST-GAME"},
+            "Mixed",
+            "YOUR BEST COUNTERS",
+            "Party + Boxes",
+            "Suggested:",
+            "Unlocks:",
+            "PT",
+            "PC",
+            "Ready",
+            "Your party: Lv.%d",
+            "L+Down: Close | L+L/R: Browse | L+Up: OK",
+            "Scanning your boxes..."
         },
         // 2: FR (Francais)
         {
@@ -350,7 +399,23 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "ENNEMI 1ER",
             "VIT =",
             "DANGER:",
-            "IMMUNE"
+            "IMMUNE",
+            "GUIDE PALDEA + DLC",
+            "PROCHAINE ETAPE",
+            "TERMINE",
+            "APERCU",
+            {"PALDEA", "DLC 1 SEPTENTRIA", "DLC 2 MYRTILLE", "POST-GAME"},
+            "Mixte",
+            "TES MEILLEURS",
+            "Equipe + Boites",
+            "Conseilles:",
+            "Debloque:",
+            "EQ",
+            "PC",
+            "Pret",
+            "Ton equipe: N.%d",
+            "L+Bas: Fermer | L+G/D: Voir | L+Haut: OK",
+            "Analyse des boites..."
         },
         // 3: IT (Italiano)
         {
@@ -406,7 +471,23 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "RIVALE 1.",
             "VEL =",
             "PERICOLO:",
-            "IMMUNE"
+            "IMMUNE",
+            "GUIDA PALDEA + DLC",
+            "PROSSIMO PASSO",
+            "COMPLETATO",
+            "ANTEPRIMA",
+            {"PALDEA", "DLC 1 NORDIVIA", "DLC 2 MIRTILLO", "POST-GAME"},
+            "Misto",
+            "TUOI MIGLIORI",
+            "Squadra + Box",
+            "Consigliati:",
+            "Sblocca:",
+            "SQ",
+            "PC",
+            "Pronto",
+            "Squadra: Lv.%d",
+            "L+Giu: Chiudi | L+S/D: Vedi | L+Su: OK",
+            "Scansione dei box..."
         },
         // 4: DE (Deutsch)
         {
@@ -462,7 +543,23 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "GEGNER 1.",
             "INI =",
             "GEFAHR:",
-            "IMMUN"
+            "IMMUN",
+            "PALDEA + DLC ROUTE",
+            "NAECHSTER SCHRITT",
+            "ERLEDIGT",
+            "VORSCHAU",
+            {"PALDEA", "DLC 1 KITAKAMI", "DLC 2 BLAUBEER", "POST-GAME"},
+            "Gemischt",
+            "DEINE BESTEN",
+            "Team + Boxen",
+            "Empfohlen:",
+            "Schaltet frei:",
+            "TM",
+            "PC",
+            "Bereit",
+            "Dein Team: Lv.%d",
+            "L+Runter: Zu | L+L/R: Wahl | L+Hoch: OK",
+            "Scanne Boxen..."
         }
     };
     int l = static_cast<int>(lang);

@@ -2,6 +2,18 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v2.1.0] - 2026-12-08
+### Añadido / Added
+- **Guía de Ruta Interactiva Paldea + DLCs (`L + D-Pad Abajo`, oculta por defecto)**: panel flotante compacto en el lateral derecho con la misma estética nativa de `v2.0.0` (auto-oculto durante combates para no estorbar al HUD de batalla).
+- **Detección automática de progreso desde RAM (`BlockKeyPointer` + `SCXorShift32`)**: lee directamente las claves oficiales del save (`FSYS_YMAP_SCENARIO_GYM_CLEAR_*`, `FEVT_NUSHI_*_EVENT_END`, `WEVT_DAN_*_CLEAR`, `FSYS_SCENARIO_GAME_CLEAR*`, DLC 1 Noroteo, DLC 2 Arándano, Raids 6★ y Epílogo Pecharunt) para marcar `[OK]` lo ya completado y destacar automáticamente tu **Siguiente Paso** entre los **35 hitos oficiales** por orden de nivel (incluyendo Gimnasio Pueblo Mestura y adaptación automática Escarlata/Púrpura).
+- **Ficha táctica del Siguiente Paso + Escáner de tus Cajas y Equipo**:
+  - Muestra nivel recomendado comparado con el **nivel medio real de tu equipo (`KParty`)**, tipos del jefe/líder, Teratipo del Ace, debilidades (`x4`/`x2`) e inmunidades clave por habilidad (p. ej. `Levitación` de Mismagius de e-Nigma o `Geofagia` de Orthworm).
+  - Escanea tu **Equipo + 32 Cajas** fuera de combate para recomendarte tus **3 mejores Pokémon propios** (`[EQ]` / `[PC]`) con su nivel actual, además de 3 sugeridos capturables y el desbloqueo/recompensa (Obediencia, habilidades de Koraidon/Miraidon, etc.).
+- **Navegación rápida sin bloquear controles**: con la guía abierta, **`L + D-Pad Izq/Der`** explora cualquier paso futuro o anterior y **`L + D-Pad Arriba`** permite marcar/desmarcar `[OK]` manualmente.
+- **Localización completa** de los 35 pasos, líderes, recompensas y textos en los **5 idiomas** (`ES / EN / FR / IT / DE`).
+
+---
+
 ## [v2.0.0] - 2026-12-08
 ### Añadido / Added
 - **Diseño nativo integrado sin ventana (`ForegroundDrawList`)**: elimina el marco, borde y caja opaca de ImGui; ahora el HUD flota directamente sobre la pantalla del juego con tipografía nítida con doble sombra, píldoras de tipo translúcidas y una fina barra luminosa lateral con el color de tu edición (Púrpura / Escarlata / Dorado en Shiny/5IV+). El menú de configuración (`ZL + R`) solo abre una pequeña barra flotante temporal cuando lo solicitas.

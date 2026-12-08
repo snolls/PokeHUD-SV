@@ -14,6 +14,7 @@
 #include <hk/svc/types.h>
 #include <logger/logger.h>
 
+#include <cmath>
 #include <cstring>
 
 extern "C" void _ZN3btl13EventLauncher25Event_CheckDamageAffinityEPvS1_hhb();
@@ -829,6 +830,192 @@ static void leerBolsaPokeballsSV(BolsaPokeballs& out) {
             out.count++;
         }
     }
+}
+
+bool bloqueSaveDisponibleSV() {
+    // KItem (0x21C9BD44) siempre existe en partidas cargadas
+    return buscarBloqueSaveSV(0x21C9BD44u) != 0;
+}
+
+bool leerFlagBloqueSV(uint32_t blockKey) {
+    if (blockKey == 0) return false;
+    uintptr_t dataPtr = buscarBloqueSaveSV(blockKey);
+    if (!isReadable(dataPtr, 1)) return false;
+
+    const auto* raw = reinterpret_cast<const uint8_t*>(dataPtr);
+    SCXorShift32 rng(blockKey);
+    uint8_t tc = raw[0] ^ rng.next();
+
+    if (tc == 2) return true;  // SCTypeCode::Bool2 (true)
+    if (tc == 1) return false; // SCTypeCode::Bool1 (false)
+
+    if ((tc == 8 || tc == 12) && isReadable(dataPtr, 2)) {
+        uint8_t v = raw[1] ^ rng.next();
+        return v > 0;
+    }
+    if ((tc == 10 || tc == 14) && isReadable(dataPtr, 5)) {
+        uint8_t b[4];
+        for (int i = 0; i < 4; ++i) b[i] = raw[1 + i] ^ rng.next();
+        uint32_t uv = readU32(b);
+        if (tc == 14) {
+            return static_cast<int32_t>(uv) > 0;
+        }
+        return uv > 0;
+    }
+    return false;
+}
+
+static bool decodificarPK9ConNivel(const uint8_t* corePtr, const uint8_t* calcPtr, uint32_t& outEc, int& outMons, int& outNivel) {
+    uint8_t decCore[0x148];
+    std::memcpy(decCore, corePtr, sizeof(decCore));
+
+    uint32_t ec       = readU32(decCore + 0x00);
+    uint16_t sanity   = readU16(decCore + 0x04);
+    uint16_t checksum = readU16(decCore + 0x06);
+    if (ec == 0 || (sanity & 0xFFF8u) != 0) return false;
+
+    bool encrypted = false;
+    if (calcChecksum16(decCore + 0x08, 0x140) != checksum) {
+        encrypted = true;
+        cryptRange(decCore + 0x08, 0x140, ec);
+        if (calcChecksum16(decCore + 0x08, 0x140) != checksum) return false;
+    }
+
+    uint32_t sv = (ec >> 13) & 31u;
+    const uint8_t* blockA = decCore + 0x08 + (BLOCK_POS[sv][0] * 0x50);
+    const uint8_t* blockB = decCore + 0x08 + (BLOCK_POS[sv][1] * 0x50);
+
+    uint16_t speciesInternal = readU16(blockA + 0x00);
+    int monsNo = internalToNational9(speciesInternal);
+    if (monsNo < 1 || monsNo > MAX_MONSNO) return false;
+
+    uint32_t iv32 = readU32(blockB + 0x34);
+    if ((iv32 >> 30) & 1u) return false; // ignorar huevos
+
+    int level = 0;
+    if (calcPtr != nullptr) {
+        uint8_t decCalc[0x10];
+        std::memcpy(decCalc, calcPtr, sizeof(decCalc));
+        if (encrypted) {
+            cryptRange(decCalc, sizeof(decCalc), ec);
+        }
+        int lv = static_cast<int>(decCalc[0x00]);
+        if (lv >= 1 && lv <= 100) {
+            level = lv;
+        } else {
+            int rawLv = static_cast<int>(calcPtr[0x00]);
+            if (rawLv >= 1 && rawLv <= 100) level = rawLv;
+        }
+    }
+
+    if (level < 1 || level > 100) {
+        uint32_t exp = readU32(blockA + 0x08);
+        if (exp > 0) {
+            int est = static_cast<int>(std::cbrt(static_cast<double>(exp)) + 0.5);
+            if (est < 1) est = 1;
+            if (est > 100) est = 100;
+            level = est;
+        } else {
+            level = 1;
+        }
+    }
+
+    outEc = ec;
+    outMons = monsNo;
+    outNivel = level;
+    return true;
+}
+
+int escanearPropiosParaRuta(PokemonPropioRuta* outBuf, int maxOut, int& outNivelMedioEquipo) {
+    outNivelMedioEquipo = 0;
+    if (!outBuf || maxOut <= 0) return 0;
+
+    int count = 0;
+    auto agregar = [&](int monsNo, int nivel, bool enEquipo) {
+        if (monsNo < 1 || monsNo > MAX_MONSNO) return;
+        const auto& esp = obtenerEspecie(monsNo);
+        // Deduplicar por especie manteniendo el de mayor nivel (priorizando los del equipo)
+        for (int i = 0; i < count; ++i) {
+            if (outBuf[i].monsNo == monsNo) {
+                if ((enEquipo && !outBuf[i].enEquipo) || (enEquipo == outBuf[i].enEquipo && nivel > outBuf[i].nivel)) {
+                    outBuf[i].nivel = nivel;
+                    outBuf[i].enEquipo = enEquipo;
+                }
+                return;
+            }
+        }
+        if (count < maxOut) {
+            outBuf[count].monsNo   = monsNo;
+            outBuf[count].nivel    = nivel;
+            outBuf[count].tipo1    = esp.tipo1;
+            outBuf[count].tipo2    = esp.tipo2;
+            outBuf[count].enEquipo = enEquipo;
+            count++;
+        }
+    };
+
+    // 1. Leer Equipo actual desde bloque KParty (0x3AA1A9AD) — funciona incluso fuera de combate!
+    int partySumLv = 0;
+    int partyCnt = 0;
+    static constexpr uint32_t KEY_KPARTY = 0x3AA1A9ADu;
+    uintptr_t partyPtr = buscarBloqueSaveSV(KEY_KPARTY);
+    if (isReadable(partyPtr, 5 + 6 * 0x158)) {
+        const auto* raw = reinterpret_cast<const uint8_t*>(partyPtr);
+        uint8_t decBuf[5 + 6 * 0x158];
+        SCXorShift32 rng(KEY_KPARTY);
+        for (size_t i = 0; i < sizeof(decBuf); ++i) {
+            decBuf[i] = raw[i] ^ rng.next();
+        }
+        uint8_t tc = decBuf[0];
+        uint32_t blkSize = readU32(decBuf + 1);
+        if ((tc == 4 || tc == 5) && blkSize >= 6 * 0x158 && blkSize <= 0x4000) {
+            const uint8_t* pBase = decBuf + 5;
+            for (int s = 0; s < 6; ++s) {
+                const uint8_t* slot = pBase + s * 0x158;
+                uint32_t ec = 0;
+                int mons = 0, lv = 1;
+                if (decodificarPK9ConNivel(slot, slot + 0x148, ec, mons, lv)) {
+                    agregar(mons, lv, true);
+                    partySumLv += lv;
+                    partyCnt++;
+                }
+            }
+        }
+    }
+
+    // Fallback de equipo en combate si KParty no estuvo listo
+    if (partyCnt == 0 && g_allyTeamCount > 0) {
+        for (int i = 0; i < g_allyTeamCount && i < 6; ++i) {
+            if (g_allyTeam[i].info.monsNo >= 1) {
+                agregar(g_allyTeam[i].info.monsNo, g_allyTeam[i].info.nivel, true);
+                partySumLv += g_allyTeam[i].info.nivel;
+                partyCnt++;
+            }
+        }
+    }
+    if (partyCnt > 0) {
+        outNivelMedioEquipo = (partySumLv + partyCnt / 2) / partyCnt;
+    }
+
+    // 2. Escanear las 32 Cajas PC (32 * 30 = 960 slots)
+    size_t stride = 0x158;
+    uintptr_t boxBase = resolverInicioCajasSV(stride);
+    if (boxBase != 0) {
+        constexpr int TOTAL_SLOTS = 32 * 30;
+        for (int s = 0; s < TOTAL_SLOTS; ++s) {
+            uintptr_t slotAddr = boxBase + static_cast<uintptr_t>(s) * stride;
+            if (!isReadable(slotAddr, 0x148)) break;
+            const auto* slotPtr = reinterpret_cast<const uint8_t*>(slotAddr);
+            const uint8_t* calcPtr = (stride >= 0x158 && isReadable(slotAddr, 0x158)) ? (slotPtr + 0x148) : nullptr;
+            uint32_t ec = 0;
+            int mons = 0, lv = 1;
+            if (decodificarPK9ConNivel(slotPtr, calcPtr, ec, mons, lv)) {
+                agregar(mons, lv, false);
+            }
+        }
+    }
+
+    return count;
 }
 
 static void sincronizarHabilidadYMovsEnemigo(btl::BattleUnit* u) {

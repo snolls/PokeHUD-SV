@@ -240,8 +240,9 @@ jobs:
           - **`PokeHUD_SV_Switch_Atmosphere.zip`** — Nintendo Switch con Atmosphère (incluye Púrpura `01008F6008C5E000` y Escarlata `0100A3D008C5C000`).
 
           ### Controles / Controls
-          - **`L + R`** (`LB + RB`): Ocultar / Mostrar HUD a placer.
-          - **`ZL + R`** (`LT + RB`): Mover ventana (`Y`), cambiar tema o forzar idioma (`Auto / ES / EN / FR / IT / DE`).
+          - **`L + R`** (`LB + RB`): Ocultar / Mostrar HUD de combate a placer.
+          - **`L + D-Pad Abajo`** (`LB + Down`): Mostrar / Ocultar Guía de Ruta Paldea + DLCs (oculta por defecto; `L + Izq/Der` navega, `L + Arriba` marca `[OK]`).
+          - **`ZL + R`** (`LT + RB`): Cambiar tema (**Púrpura / Escarlata**) o forzar idioma (**Auto / ES / EN / FR / IT / DE**).
           """
           open("/tmp/release_notes.md", "w", encoding="utf-8").write("\n".join(l.lstrip() for l in body.splitlines()) + "\n")
           EOF

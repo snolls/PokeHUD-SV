@@ -93,6 +93,19 @@ void instalarHooksCombate();
 uint8_t obtenerIdiomaJuegoSV();
 bool esJuegoEscarlataSV();
 
+// Helpers de progreso de historia y coleccion (Guia de Ruta)
+struct PokemonPropioRuta {
+    int monsNo = 0;
+    int nivel = 1;
+    int tipo1 = -1;
+    int tipo2 = -1;
+    bool enEquipo = false;
+};
+
+bool leerFlagBloqueSV(uint32_t blockKey);
+bool bloqueSaveDisponibleSV();
+int escanearPropiosParaRuta(PokemonPropioRuta* outBuf, int maxOut, int& outNivelMedioEquipo);
+
 const char* nombreNaturalezaES(int id);
 
 } // namespace pokehud
