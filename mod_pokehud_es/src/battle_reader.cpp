@@ -44,6 +44,8 @@ struct SlotAliado {
     MiembroAliado info{};
     btl::BattleUnit* unit = nullptr;
     btl::BattleUnit* unitAlt = nullptr;
+    const uint8_t* corePtr = nullptr;
+    const uint8_t* corePtrAlt = nullptr;
 };
 
 static DatosEnemigoVivo g_vivo;
@@ -61,6 +63,7 @@ static int g_enemyTeamCount = 0;
 static SlotAliado g_allyTeam[6] = {};
 static int g_allyTeamCount = 0;
 static int g_activeSlot = 0;
+static int g_activeAllyIdx = 0;
 static int g_framesZeroHp = 0;
 
 static constexpr int RECENT_COREPARAM_MAX = 64;
@@ -299,6 +302,23 @@ static bool intentarDecodificarPK9(const uint8_t* corePtr, const uint8_t* calcPt
 
     g_vivo.naturaleza = nature;
     g_vivo.estado = mapearEstadoDesdePK9(readU32(blockB + 0x38)); // PK9 Status_Condition (0x90)
+
+    // Habilidad (PK9 blockA + 0x0C) y flag Habilidad Oculta (blockA + 0x0E: 1=S1, 2=S2, 4=HA)
+    int abId = static_cast<int>(readU16(blockA + 0x0C));
+    g_vivo.habilidad = (abId >= 1 && abId <= 310) ? abId : 0;
+    g_vivo.esHabilidadOculta = ((blockA[0x0E] & 0x07u) == 4u);
+
+    // Movimientos reales desde PK9 (blockB + 0x1A = offset 0x72)
+    int mvCnt = 0;
+    for (int m = 0; m < 4; ++m) {
+        uint16_t mv = readU16(blockB + 0x1A + m * 2);
+        if (mv >= 1 && mv <= 920) {
+            g_vivo.movs[mvCnt++] = mv;
+        }
+    }
+    for (int m = mvCnt; m < 4; ++m) g_vivo.movs[m] = 0;
+    g_vivo.movCount = mvCnt;
+
     g_lastDecodedTidSid = tidSid;
     g_lastDecodedEc = ec;
     g_lastDecodedCorePtr = corePtr;
@@ -811,6 +831,42 @@ static void leerBolsaPokeballsSV(BolsaPokeballs& out) {
     }
 }
 
+static void sincronizarHabilidadYMovsEnemigo(btl::BattleUnit* u) {
+    if (!u || !isReadable(reinterpret_cast<uintptr_t>(u), 0x484)) return;
+    auto& f = u->impl()->fields;
+
+    if (f.tokusei >= 1 && f.tokusei <= 310) {
+        g_vivo.habilidad = static_cast<int>(f.tokusei);
+    }
+
+    uint8_t wc = f.wazaCount;
+    if (wc >= 1 && wc <= 4) {
+        uint16_t tmp[4] = {0, 0, 0, 0};
+        int cnt = 0;
+        for (uint8_t i = 0; i < wc; ++i) {
+            short mSurf = f.waza[i].surface.wazaNo;
+            short mTruth = f.waza[i].truth.wazaNo;
+            int mv = (mSurf >= 1 && mSurf <= 920) ? static_cast<int>(mSurf)
+                   : ((mTruth >= 1 && mTruth <= 920) ? static_cast<int>(mTruth) : 0);
+            if (mv > 0) tmp[cnt++] = static_cast<uint16_t>(mv);
+        }
+        if (cnt > 0) {
+            for (int i = 0; i < 4; ++i) g_vivo.movs[i] = tmp[i];
+            g_vivo.movCount = cnt;
+        }
+    }
+}
+
+static int buscarAliadoPorUnidad(void* ptr) {
+    if (!ptr) return -1;
+    for (int i = 0; i < g_allyTeamCount; ++i) {
+        if (g_allyTeam[i].unit == ptr || g_allyTeam[i].unitAlt == ptr) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 static void sincronizarEquipoAliado() {
     g_vivo.equipoAliadoCount = g_allyTeamCount;
     for (int i = 0; i < g_allyTeamCount && i < 6; ++i) {
@@ -838,6 +894,19 @@ static void sincronizarEquipoAliado() {
         slot.info.hpMax = hpMax;
         g_vivo.equipoAliado[i] = slot.info;
     }
+
+    if (g_activeAllyIdx < 0 || g_activeAllyIdx >= g_allyTeamCount ||
+        g_allyTeam[g_activeAllyIdx].info.hpActual <= 0) {
+        int primeroVivo = 0;
+        for (int i = 0; i < g_allyTeamCount; ++i) {
+            if (g_allyTeam[i].info.hpActual > 0) {
+                primeroVivo = i;
+                break;
+            }
+        }
+        g_activeAllyIdx = primeroVivo;
+    }
+    g_vivo.aliadoActivoIdx = g_activeAllyIdx;
 }
 
 static void activarSlotEnemigo(int slot) {
@@ -858,6 +927,10 @@ static void activarSlotEnemigo(int slot) {
             g_vivo.hpActual = f.hp >= 0 ? f.hp : 0;
         }
     }
+    sincronizarHabilidadYMovsEnemigo(g_enemyUnit);
+    if (g_enemyTeam[slot].unitAlt) {
+        sincronizarHabilidadYMovsEnemigo(g_enemyTeam[slot].unitAlt);
+    }
     sincronizarEquipoAliado();
 }
 
@@ -869,11 +942,13 @@ static void resetearEquipoEnemigo() {
     g_enemyTeamCount = 0;
     g_allyTeamCount = 0;
     g_activeSlot = 0;
+    g_activeAllyIdx = 0;
     g_enemyUnit = nullptr;
     g_vistoEnemigoEnCombate = false;
     g_vivo.enCombate = false;
     g_vivo.detectado = false;
     g_vivo.equipoAliadoCount = 0;
+    g_vivo.aliadoActivoIdx = 0;
 }
 
 static bool esUnidadAliada(btl::BattleUnit* unit) {
@@ -932,6 +1007,9 @@ static void registrarAliadoDelJugador(btl::BattleUnit* allyUnit, void* setupPara
                 if (g_allyTeam[dupIdx].unit != allyUnit) {
                     g_allyTeam[dupIdx].unitAlt = allyUnit;
                 }
+                if (g_lastDecodedCorePtr != nullptr && g_lastDecodedCorePtr != g_allyTeam[dupIdx].corePtr) {
+                    g_allyTeam[dupIdx].corePtrAlt = g_lastDecodedCorePtr;
+                }
             } else if (g_allyTeamCount < 6) {
                 int tot = 0, p31 = 0;
                 for (int k = 0; k < 6; ++k) {
@@ -949,8 +1027,12 @@ static void registrarAliadoDelJugador(btl::BattleUnit* allyUnit, void* setupPara
                 s.info.tipo2      = g_vivo.tipo2;
                 s.info.hpMax      = hpMax;
                 s.info.hpActual   = hpCur >= 0 ? hpCur : 0;
+                s.info.velocidad  = g_vivo.stats[5];
+                s.info.paralizado = (g_vivo.estado == ESTADO_PARALIZADO);
                 s.unit            = allyUnit;
                 s.unitAlt         = nullptr;
+                s.corePtr         = g_lastDecodedCorePtr;
+                s.corePtrAlt      = nullptr;
                 g_allyTeamCount++;
             }
         }
@@ -1094,6 +1176,7 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
 
     compararContraColeccion(unit);
     leerBolsaPokeballsSV(g_vivo.bolsa);
+    sincronizarHabilidadYMovsEnemigo(unit);
 
     g_vistoEnemigoEnCombate = true;
     g_enemyTeam[slot].unit       = unit;
@@ -1205,6 +1288,15 @@ void refrescarVidaEnVivo() {
                     est = leerEstadoDesdeCorePtr(g_enemyTeam[g_activeSlot].corePtrAlt);
                 }
                 g_vivo.estado = est;
+                sincronizarHabilidadYMovsEnemigo(g_enemyUnit);
+                for (int a = 0; a < g_allyTeamCount && a < 6; ++a) {
+                    EstadoBatalla aEst = leerEstadoDesdeCorePtr(g_allyTeam[a].corePtr);
+                    if (aEst == ESTADO_NINGUNO && g_allyTeam[a].corePtrAlt != nullptr) {
+                        aEst = leerEstadoDesdeCorePtr(g_allyTeam[a].corePtrAlt);
+                    }
+                    g_allyTeam[a].info.paralizado = (aEst == ESTADO_PARALIZADO);
+                    g_vivo.equipoAliado[a].paralizado = g_allyTeam[a].info.paralizado;
+                }
             }
         }
 
@@ -1253,7 +1345,15 @@ HkTrampoline<void, btl::BattleUnit*, void*> BattleUnitSetupHook =
 HkTrampoline<void, btl::BattleUnit*, short> BattleUnitHpMinusHook =
     hk::hook::trampoline([](btl::BattleUnit* self, short amount) {
         BattleUnitHpMinusHook.orig(self, amount);
-        if (self != nullptr && !esUnidadAliada(self)) {
+        if (self != nullptr) {
+            if (esUnidadAliada(self)) {
+                int allyIdx = buscarAliadoPorUnidad(self);
+                if (allyIdx >= 0) {
+                    g_activeAllyIdx = allyIdx;
+                    g_vivo.aliadoActivoIdx = allyIdx;
+                }
+                return;
+            }
             // Si golpeas a otro Pokemon del equipo rival (o a su BattleUnit espejo), sincronizar HUD!
             if (self != g_enemyUnit) {
                 for (int i = 0; i < g_enemyTeamCount; ++i) {
@@ -1328,6 +1428,18 @@ HkTrampoline<int, void*, void*, void*, uint8_t, uint8_t, bool> EventCheckDamageA
 
         if (!g_vivo.enCombate || defender == nullptr || defenderType >= 18) {
             return res;
+        }
+
+        // 0. Rastrear cual Pokemon de tu equipo esta activo en campo en directo
+        int atkAlly = buscarAliadoPorUnidad(attacker);
+        if (atkAlly >= 0) {
+            g_activeAllyIdx = atkAlly;
+            g_vivo.aliadoActivoIdx = atkAlly;
+        }
+        int defAlly = buscarAliadoPorUnidad(defender);
+        if (defAlly >= 0) {
+            g_activeAllyIdx = defAlly;
+            g_vivo.aliadoActivoIdx = defAlly;
         }
 
         // 1. Detectar cambios de rival en CUALQUIER combate (cambios manuales, Ida y Vuelta, Jefes, Dobles)

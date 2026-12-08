@@ -32,9 +32,9 @@
 
 ### Modo Salvaje vs Modo Entrenador / Wild vs Trainer Mode
 
-El HUD adapta automáticamente su contenido según el tipo de combate:
-- **Salvaje (`SALVAJE`)**: muestra IVs ocultos (`0–31`), probabilidad de captura en vivo con las Poké Balls de tu bolsa y veredicto frente a tus 32 cajas + equipo.
-- **Entrenador (`ENTRENADOR`)**: oculta los IVs (no capturable) y muestra **`MEJOR EN TU EQUIPO`**, analizando en tiempo real los tipos ofensivos/defensivos, nivel y PS vivos de tus 6 Pokémon para recomendarte tus 2 mejores counters.
+El HUD **sin ventana** flota directamente sobre la pantalla del juego y adapta automáticamente su contenido según el tipo de combate:
+- **Salvaje (`SALVAJE`)**: muestra Habilidad (`[HA]`), indicador de Velocidad (`TU PRIMERO` / `RIVAL PRIMERO`), Naturaleza, debilidades (`x4`/`x2`) e inmunidades (`x0`), IVs ocultos (`0–31`), probabilidad de captura en vivo desde tu bolsa real y veredicto frente a tus 32 cajas + equipo.
+- **Entrenador (`ENTRENADOR`)**: oculta IVs y Naturaleza, alerta en directo si el rival tiene un ataque súper eficaz contra tu Pokémon activo (**`! PELIGRO: <Ataque>`**) y recomienda **`MEJOR EN TU EQUIPO`** evaluando los **movimientos reales del rival (`waza[4]`)**, su habilidad e inmunidades, velocidad y PS vivos.
 
 <p align="center">
   <img src="docs/images/hud_wild_vs_trainer.png" alt="PokeHUD SV Wild vs Trainer Mode Comparison" width="88%" />
@@ -42,7 +42,7 @@ El HUD adapta automáticamente su contenido según el tipo de combate:
 
 ### Localización automática en 5 idiomas / Auto 5-Language Localization
 
-El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus9`) y adapta **los 1025 nombres de Pokémon, los 18 tipos, las 25 naturalezas, las Poké Balls y toda la interfaz** al instante (**Español, English, Français, Italiano, Deutsch**), además del tema visual (**Púrpura / Escarlata**).
+El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus9`) y adapta **los 1025 Pokémon, las 310 habilidades, los 920 movimientos, los 18 tipos, las 25 naturalezas, las Poké Balls y toda la interfaz** al instante (**Español, English, Français, Italiano, Deutsch**), además del tema visual (**Púrpura / Escarlata**).
 
 <p align="center">
   <img src="docs/images/hud_multilang_preview.png" alt="PokeHUD SV Multi-Language Showcase (ES, EN, DE)" width="100%" />
@@ -54,13 +54,13 @@ El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus
 
 | Característica | Detalle |
 |---|---|
-| **Datos en tiempo real desde RAM** | Lee directamente las estructuras PK9 descifradas en memoria local (sin modificar la RAM del juego): especie (`#001–#1025`), nivel, naturaleza, Tera Tipo, Shiny y barra de PS en vivo. |
-| **Cambios en directo (todo tipo de combate)** | Funciona en **Salvaje, Tera Salvaje, Jefes/Dominantes, Teraincursiones, Líderes, Team Star y Entrenadores**: detecta en vivo Teracristalización (off-type y same-type), rotura de cristal Tera, cambios de tipo por ataques/habilidades (`Anegar`, `Mutatipo`, `Respiro`...), cambios de Pokémon rival antes de atacar, nuevas fases de jefes, curaciones y estados alterados. |
-| **Tabla de tipos Gen 9 + Tera activo** | Muestra debilidades (`x4`, `x2`), resistencias (`x0.5`, `x0.25`) e inmunidades (`x0`) al instante usando siempre los tipos defensivos activos del rival (base, Teratipo puro o tipo alterado en combate). |
-| **IVs ocultos (0–31)** | Visualiza los 6 IVs reales en grid 2×3 con colores por rango, porcentaje total (`0–100%`), conteo de stats al `31` y acento dorado automático en Pokémon **5IV/6IV o Shiny**. |
-| **Probabilidad de captura en vivo + Estado** | Lee directamente tu **Bolsa real (`KItem`)** en RAM y calcula el `%` oficial de Gen 9 para las Poké Balls que llevas (`Poke`, `Super`, `Ultra`, `Nido`, `Malla`, `Acopio`, `Veloz T1`, `Ocaso*`, `Master`, etc.), sumando en tiempo real la bajada de PS, el **bono de estado alterado** (`Dormido/Congelado x2.5`, `Paralizado/Quemado/Envenenado x1.5`) y aviso `Rompe Tera` mientras el cristal siga activo. |
-| **Comparativa contra tus 32 Cajas + Equipo** | Escanea tu colección en memoria y resume en **una sola píldora** si te conviene capturarlo (**Nuevo**, **Mejor que el tuyo (+X IV)**, **SHINY**) u **Omitir** porque ya tienes uno mejor. |
-| **Salvaje vs Entrenador + Mejor Counter** | Diferencia encuentros salvajes y entrenadores (incluso entrenadores de 1 solo Pokémon). En combates contra entrenadores oculta los IVs y recomienda en tiempo real los **2 mejores counters vivos de tu equipo** (eficacia ofensiva `x4`/`x2`, resistencias/inmunidades, nivel y PS actuales), actualizándose si alguno se debilita o si el rival cambia de Pokémon. |
+| **HUD integrado sin ventana** | Renderizado directamente sobre el juego (`ImGui::GetForegroundDrawList`) sin cajas opacas ni marcos: texto nítido con doble sombra, píldoras translúcidas, franja lateral luminosa y cero elementos duplicados (sin barra de PS repetida). |
+| **Habilidad + `[HA]` + Inmunidades** | Lee las 310 habilidades en 5 idiomas en vivo (`PK9` + `BattleUnit::tokusei`), marca Habilidades Ocultas (`[HA]`) e integra automáticamente inmunidades por habilidad (`Levitación`, `Absorbe Agua`, `Absorbe Fuego`, `Pararrayos`, `Herbívoro`, `Geofagia`, etc.) en `x0` (`*`) y en tus counters. |
+| **Comparador de Velocidad en vivo** | Indica al instante **`TU PRIMERO`**, **`RIVAL PRIMERO`** o **`VEL =`** comparando tu Pokémon activo en campo contra el rival (descontando parálisis `Vel / 2` en tiempo real en ambos lados). |
+| **Movimientos reales (`waza[4]`) y Aviso de Peligro** | En combates contra entrenadores/jefes, lee el moveset real (920 ataques × 5 idiomas, incluyendo `Teraexplosión` dinámica), avisa con **`! PELIGRO`** si el rival lleva un ataque súper eficaz contra tu Pokémon activo y evalúa toda su cobertura al calcular **`MEJOR EN TU EQUIPO`**. |
+| **Cambios en directo (todo tipo de combate)** | Funciona en **Salvaje, Tera Salvaje, Jefes/Dominantes, Teraincursiones, Líderes, Team Star y Entrenadores**: detecta Teracristalización (off-type y same-type), rotura de cristal Tera, cambios de tipo (`Anegar`, `Mutatipo`, `Respiro`...), cambios de Pokémon rival/aliado, fases de jefes, curaciones y estados alterados. |
+| **Solo debilidades (`x4`/`x2`) e inmunidades (`x0`)** | Tabla Gen 9 limpia y directa (sin ruido de `x0.5`/`x0.25`), adaptada en vivo al Teratipo activo, cambios de tipo e inmunidades por habilidad. |
+| **IVs ocultos (0–31) + Captura desde tu bolsa** | En salvajes, muestra los 6 IVs en 2×3, `%` oficial Gen 9 para las Poké Balls reales de tu bolsa (`KItem`) con **bono de estado** (`x2.5` / `x1.5`) + aviso `Rompe Tera`, y veredicto en 1 píldora contra tus 32 Cajas + Equipo. |
 | **Multi-idioma automático (5 idiomas)** | Auto-detección del idioma de la partida (**ES / EN / FR / IT / DE**) + selector manual en menú (`ZL + R`). |
 | **Compatible con Dynamic FPS** | Compilado en slot **`subsdk8`** (sin `main.npdm` en el paquete de emulador) para convivir sin conflictos con Dynamic FPS (`subsdk9`). |
 
@@ -101,11 +101,13 @@ Descarga el paquete correspondiente desde la sección [**Releases**](https://git
 - **Lectura segura**: Toda lectura de punteros se valida previamente con `hk::svc::QueryMemory`; el descifrado PK9 (`LCG`) y el descifrado del bloque `KItem` (`SCXorShift32`, clave `0x21C9BD44`) se realizan únicamente en buffers locales en stack.
 - **Estructura del repositorio**:
   - `mod_pokehud_es/src/main.cpp` — Inicialización del mod y hooks.
-  - `mod_pokehud_es/src/battle_reader.cpp` — Lectura PK9, deduplicación por `EC`, escaneo de 32 cajas/equipo, lectura de bolsa `KItem` y detección de idioma/versión (`MyStatus9`).
+  - `mod_pokehud_es/src/battle_reader.cpp` — Lectura PK9 + `BattleUnit` (habilidades, movimientos `waza[4]`, velocidad, parálisis, tipos en directo), deduplicación por `EC`, escaneo de 32 cajas/equipo, lectura de bolsa `KItem` y detección de idioma/versión (`MyStatus9`).
   - `mod_pokehud_es/src/pokedex_full_es.h` — Base de datos completa (1025 Pokémon × 5 idiomas, tipos y `catchRate` oficial Gen 9).
+  - `mod_pokehud_es/src/abilities_local.h` — Base de datos de 310 habilidades × 5 idiomas + mapa de inmunidades defensivas.
+  - `mod_pokehud_es/src/moves_local.h` — Base de datos de 920 movimientos × 5 idiomas (tipo y potencia base).
   - `mod_pokehud_es/src/pokedex_es.h` — Tabla defensiva de tipos Gen 9 y evaluador de IVs.
   - `mod_pokehud_es/src/i18n.h` — Localización completa de UI, tipos, naturalezas y Poké Balls (`ES / EN / FR / IT / DE`).
-  - `mod_pokehud_es/src/ui.cpp` — HUD minimalista NVN ImGui, cálculo de captura en vivo y toggle `L + R`.
+  - `mod_pokehud_es/src/ui.cpp` — HUD nativo sin ventana (`ForegroundDrawList`), aviso de peligro por movimientos, comparador de velocidad, captura en vivo y toggle `L + R`.
   - `.github/workflows/build_switch_mod.yml` — Pipeline CI/CD en GitHub Actions con compilación automática y publicación de Releases en tags `v*`.
 
 ---
@@ -114,6 +116,7 @@ Descarga el paquete correspondiente desde la sección [**Releases**](https://git
 
 Consulta todos los cambios detallados en [**CHANGELOG.md**](CHANGELOG.md):
 
+- **`v2.0.0`**: Rediseño nativo **sin ventana** sobre el juego (`ForegroundDrawList`), Habilidad + `[HA]` con inmunidades automáticas (`*`), comparador de Velocidad en vivo (`TU PRIMERO` / `RIVAL PRIMERO` con parálisis), lectura de movimientos reales (`waza[4]`) con aviso `! PELIGRO` y counters conscientes de cobertura, y limpieza total (sin barra PS duplicada, sin Naturaleza en entrenadores y sin `x0.5`/`x0.25`).
 - **`v1.3.0`**: Motor universal de seguimiento en directo para cualquier combate (Salvaje, Tera Salvaje, Jefes/Dominantes, Raids, Entrenadores y Dobles): cambios dinámicos de tipo (`Tera`, rotura de cristal, `Anegar`, `Mutatipo`, `Respiro`...), cambios de rival antes de elegir ataque, nuevas fases de jefes y PS bidireccional (daño + curaciones).
 - **`v1.2.0`**: Detección de Teracristalización activa (recalcula debilidades y counters al Teratipo puro + aviso `Rompe Tera`) y bono de estado alterado en captura (`Dormido/Congelado x2.5`, `Paralizado/Quemado/Envenenado x1.5`) en los 5 idiomas.
 - **`v1.1.0`**: Modo Entrenador inteligente — oculta IVs en combates contra entrenadores y recomienda los 2 mejores Pokémon vivos de tu equipo (`MEJOR EN TU EQUIPO`) en los 5 idiomas.

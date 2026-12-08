@@ -2,6 +2,23 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v2.0.0] - 2026-12-08
+### Añadido / Added
+- **Diseño nativo integrado sin ventana (`ForegroundDrawList`)**: elimina el marco, borde y caja opaca de ImGui; ahora el HUD flota directamente sobre la pantalla del juego con tipografía nítida con doble sombra, píldoras de tipo translúcidas y una fina barra luminosa lateral con el color de tu edición (Púrpura / Escarlata / Dorado en Shiny/5IV+). El menú de configuración (`ZL + R`) solo abre una pequeña barra flotante temporal cuando lo solicitas.
+- **Habilidad real del rival + Habilidad Oculta (`[HA]`) e inmunidades automáticas**: lee las 310 habilidades en los 5 idiomas desde `PK9` y `BattleUnit::tokusei` en vivo (detecta `Calco`, `Intercambio`, etc.), marca Habilidades Ocultas (`[HA]`/`[TC]`/`[AS]`/`[VF]`) e integra automáticamente inmunidades defensivas por habilidad (`Levitación`, `Geofagia`, `Absorbe Agua`, `Piel Seca`, `Colector`, `Absorbe Fuego`, `Cuerpo Horneado`, `Absorbe Elec`, `Pararrayos`, `Electromotor`, `Herbívoro`) moviendo ese tipo a `x0` con marca `*` y descontándolo de tus counters.
+- **Comparador de Velocidad en directo (`TU PRIMERO` / `RIVAL PRIMERO` / `VEL =`)**: compara la velocidad real de tu Pokémon activo en campo contra la del rival teniendo en cuenta **parálisis en vivo** en ambos lados (`Vel / 2`), actualizándose automáticamente al cambiar de Pokémon.
+- **Lectura de movimientos reales del rival (`waza[4]`) + Aviso de Peligro**: lee el moveset real (920 movimientos × 5 idiomas, incluyendo tipo dinámico de `Teraexplosión`) para:
+  1. Mostrar un banner **`! PELIGRO: <Ataque> (<Tipo> x2/x4)`** si el rival lleva un movimiento súper eficaz contra tu Pokémon activo.
+  2. Hacer que **`MEJOR EN TU EQUIPO`** evalúe **todos los ataques ofensivos reales** del rival (cobertura no-STAB incluida), sus inmunidades por habilidad y la ventaja de velocidad.
+
+### Cambiado / Changed
+- **Interfaz mucho más limpia y directa**:
+  - Eliminada la barra de PS duplicada (el juego ya muestra la barra nativa del rival); se conserva la píldora compacta de estado alterado (`[DOR x2.5]`, `[PAR x1.5]`, etc.).
+  - Ocultada la Naturaleza en combates contra entrenadores (visible únicamente en encuentros salvajes).
+  - Eliminadas las filas de resistencias `x0.5` y `x0.25`: ahora solo muestra lo esencial para decidir al instante (**debilidades `x4`/`x2` e inmunidades `x0`**).
+
+---
+
 ## [v1.3.0] - 2026-12-08
 ### Añadido / Added
 - **Seguimiento universal de cambios en directo en CUALQUIER combate** (Salvaje, Tera Salvaje, Jefe/Dominante, Teraincursión, Líder de Gimnasio, Team Star, Entrenadores y Dobles):

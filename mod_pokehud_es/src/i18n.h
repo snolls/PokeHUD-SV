@@ -173,6 +173,13 @@ struct TextosUI {
     const char* estParalizado;
     const char* estQuemado;
     const char* estEnvenenado;
+    const char* habLabel;
+    const char* haTag;
+    const char* tuPrimero;
+    const char* rivalPrimero;
+    const char* velEmpate;
+    const char* peligroLabel;
+    const char* inmuneLabel;
 };
 
 inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
@@ -224,7 +231,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "CON x2.5",
             "PAR x1.5",
             "QUE x1.5",
-            "ENV x1.5"
+            "ENV x1.5",
+            "Hab:",
+            "HA",
+            "TU PRIMERO",
+            "RIVAL PRIMERO",
+            "VEL =",
+            "PELIGRO:",
+            "INMUNE"
         },
         // 1: EN (English)
         {
@@ -273,7 +287,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "FRZ x2.5",
             "PAR x1.5",
             "BRN x1.5",
-            "PSN x1.5"
+            "PSN x1.5",
+            "Abil:",
+            "HA",
+            "YOU FIRST",
+            "FOE FIRST",
+            "SPD =",
+            "DANGER:",
+            "IMMUNE"
         },
         // 2: FR (Francais)
         {
@@ -322,7 +343,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "GEL x2.5",
             "PAR x1.5",
             "BRU x1.5",
-            "PSN x1.5"
+            "PSN x1.5",
+            "Talent:",
+            "TC",
+            "TOI 1ER",
+            "ENNEMI 1ER",
+            "VIT =",
+            "DANGER:",
+            "IMMUNE"
         },
         // 3: IT (Italiano)
         {
@@ -371,7 +399,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "GEL x2.5",
             "PAR x1.5",
             "BRU x1.5",
-            "VEL x1.5"
+            "VEL x1.5",
+            "Abil:",
+            "AS",
+            "TU PRIMO",
+            "RIVALE 1.",
+            "VEL =",
+            "PERICOLO:",
+            "IMMUNE"
         },
         // 4: DE (Deutsch)
         {
@@ -420,7 +455,14 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "GFR x2.5",
             "PAR x1.5",
             "BRN x1.5",
-            "GFT x1.5"
+            "GFT x1.5",
+            "Faeh:",
+            "VF",
+            "DU ZUERST",
+            "GEGNER 1.",
+            "INI =",
+            "GEFAHR:",
+            "IMMUN"
         }
     };
     int l = static_cast<int>(lang);

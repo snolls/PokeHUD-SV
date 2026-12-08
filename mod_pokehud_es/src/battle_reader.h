@@ -39,6 +39,8 @@ struct MiembroAliado {
     int tipo2 = -1;
     int hpActual = 0;
     int hpMax = 1;
+    int velocidad = 0;
+    bool paralizado = false;
 };
 
 enum EstadoBatalla : uint8_t {
@@ -68,6 +70,10 @@ struct DatosEnemigoVivo {
     int tipoActivo2 = -1;
     bool tipoCambiado = false;
     int teraTipo = -1;
+    int habilidad = 0;
+    bool esHabilidadOculta = false;
+    uint16_t movs[4] = {0, 0, 0, 0};
+    int movCount = 0;
     int ivs[6] = {0, 0, 0, 0, 0, 0}; // PS, Atk, Def, SpA, SpD, Vel
     int stats[6] = {0, 0, 0, 0, 0, 0};
     int naturaleza = -1;
@@ -78,6 +84,7 @@ struct DatosEnemigoVivo {
     BolsaPokeballs bolsa;
     MiembroAliado equipoAliado[6];
     int equipoAliadoCount = 0;
+    int aliadoActivoIdx = 0;
 };
 
 DatosEnemigoVivo& obtenerEnemigoVivo();
