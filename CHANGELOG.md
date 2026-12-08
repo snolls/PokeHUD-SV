@@ -2,6 +2,16 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v2.2.1] - 2026-12-08
+### Corregido / Fixed
+- **Detección en directo de Teracristalización en mitad de combate (Entrenadores, Líderes, Team Star y Jefes)**:
+  - Corregido el intercambio de símbolos de `btl::EventLauncher` en `switch-mods` (`0x01330100` es `Event_CheckDamageAffinity` y `0x02d0c404` es `Event_CalcTypeMatchRatio`): ahora se hookean **ambas funciones** con despacho dinámico seguro por argumentos.
+  - Al teracristalizar un rival en mitad del combate (p. ej. Sudowoodo `Roca` → `Tera: Planta`), el HUD activa **`[ACTIVO]`** y recalcula al instante **debilidades (`x4`/`x2`), inmunidades (`x0`), aviso `! PELIGRO` y `MEJOR EN TU EQUIPO`**.
+  - **Doble detección (defensiva + ofensiva STAB)**: detecta Tera tanto en chequeos de efectividad de tipos (`Event_CheckDamageAffinity`, separando por frame para evitar mezclar tipos entre turnos) como en bonificaciones STAB (`Event_CalcTypeMatchRatio`: `1.5x` en Tera off-type y `2.0x` en Tera same-type, incluso en Pokémon monotipo).
+  - Evita resetear `teraActiva` al registrarse nuevas unidades en mitad del combate y limpia observaciones pendientes al cambiar de Pokémon enemigo.
+
+---
+
 ## [v2.2.0] - 2026-12-08
 ### Añadido / Added
 - **Descripción plegable de habilidades en combate (`L + D-Pad Der`, oculta por defecto)**:

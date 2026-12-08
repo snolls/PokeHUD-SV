@@ -241,8 +241,9 @@ jobs:
 
           ### Controles / Controls
           - **`L + R`** (`LB + RB`): Ocultar / Mostrar HUD de combate a placer.
-          - **`L + D-Pad Abajo`** (`LB + Down`): Mostrar / Ocultar Guía de Ruta Paldea + DLCs (oculta por defecto; `L + Izq/Der` navega, `L + Arriba` marca `[OK]`).
-          - **`ZL + R`** (`LT + RB`): Cambiar tema (**Púrpura / Escarlata**) o forzar idioma (**Auto / ES / EN / FR / IT / DE**).
+          - **`L + D-Pad Der`** (`LB + Right`): Mostrar / Ocultar descripción de la habilidad rival en combate (oculta por defecto).
+          - **`L + D-Pad Abajo`** (`LB + Down`): Mostrar / Ocultar Guía de Ruta Paldea + DLCs fuera de combate (oculta por defecto; `L + Izq/Der` navega, `L + Arriba` marca `[OK]`).
+          - **`ZL + R`** (`LT + RB`): Cambiar tema (**Púrpura / Escarlata**), forzar idioma (**Auto / ES / EN / FR / IT / DE**) o activar **Info Hab.**
           """
           open("/tmp/release_notes.md", "w", encoding="utf-8").write("\n".join(l.lstrip() for l in body.splitlines()) + "\n")
           EOF

@@ -17,6 +17,11 @@
 #include <cmath>
 #include <cstring>
 
+// Nota: en switch-mods btl.sym v3.0.1/4.0.0 las dos direcciones de EventLauncher estan intercambiadas:
+// - 0x01330100 (...24Event_CalcTypeMatchRatioEPvt) es realmente Event_CheckDamageAffinity (efectividad por tipo)
+// - 0x02d0c404 (...25Event_CheckDamageAffinityEPvS1_hhb) es realmente Event_CalcTypeMatchRatio (STAB)
+// Hookeamos ambas y despachamos segun los argumentos en tiempo real.
+extern "C" void _ZN3btl13EventLauncher24Event_CalcTypeMatchRatioEPvt();
 extern "C" void _ZN3btl13EventLauncher25Event_CheckDamageAffinityEPvS1_hhb();
 
 namespace pokehud {
@@ -66,6 +71,18 @@ static int g_allyTeamCount = 0;
 static int g_activeSlot = 0;
 static int g_activeAllyIdx = 0;
 static int g_framesZeroHp = 0;
+static uint32_t g_frameSeq = 0;
+static bool g_teraConfirmadaStab[6] = {};
+
+// Acumulador de tipos defensivos observados en Event_CheckDamageAffinity (por frame)
+static void*    g_obsLastDef   = nullptr;
+static uint8_t  g_obsLastWaza  = 0xFF;
+static uint32_t g_obsLastFrame = 0;
+static int      g_obsT1        = -1;
+static int      g_obsT2        = -1;
+static bool     g_obsPending   = false;
+
+static void aplicarTiposObservados(int obsT1, int obsT2);
 
 static constexpr int RECENT_COREPARAM_MAX = 64;
 static uintptr_t g_recentCoreParams[RECENT_COREPARAM_MAX] = {};
@@ -1106,6 +1123,11 @@ static void activarSlotEnemigo(int slot) {
     g_vivo.esEntrenador = g_enemyTeam[slot].datos.esEntrenador || (g_enemyTeamCount > 1);
     g_vivo.enCombate = true;
     g_framesZeroHp = 0;
+    g_obsPending = false;
+    g_obsLastDef = nullptr;
+    g_obsLastWaza = 0xFF;
+    g_obsT1 = -1;
+    g_obsT2 = -1;
 
     if (isReadable(reinterpret_cast<uintptr_t>(g_enemyUnit), 0x60)) {
         auto& f = g_enemyUnit->impl()->fields;
@@ -1125,6 +1147,7 @@ static void resetearEquipoEnemigo() {
     for (int i = 0; i < 6; ++i) {
         g_enemyTeam[i] = SlotEnemigo{};
         g_allyTeam[i] = SlotAliado{};
+        g_teraConfirmadaStab[i] = false;
     }
     g_enemyTeamCount = 0;
     g_allyTeamCount = 0;
@@ -1132,6 +1155,11 @@ static void resetearEquipoEnemigo() {
     g_activeAllyIdx = 0;
     g_enemyUnit = nullptr;
     g_vistoEnemigoEnCombate = false;
+    g_obsLastDef = nullptr;
+    g_obsLastWaza = 0xFF;
+    g_obsT1 = -1;
+    g_obsT2 = -1;
+    g_obsPending = false;
     g_vivo.enCombate = false;
     g_vivo.detectado = false;
     g_vivo.equipoAliadoCount = 0;
@@ -1379,11 +1407,13 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
 
     if (g_enemyTeamCount > 1) {
         for (int i = 0; i < g_enemyTeamCount; ++i) {
-            g_enemyTeam[i].datos.esEntrenador = true;
-            g_enemyTeam[i].datos.teraActiva = false;
-            g_enemyTeam[i].datos.tipoActivo1 = g_enemyTeam[i].datos.tipo1;
-            g_enemyTeam[i].datos.tipoActivo2 = g_enemyTeam[i].datos.tipo2;
-            g_enemyTeam[i].datos.tipoCambiado = false;
+            if (!g_enemyTeam[i].datos.esEntrenador) {
+                g_enemyTeam[i].datos.esEntrenador = true;
+                g_enemyTeam[i].datos.teraActiva = false;
+                g_enemyTeam[i].datos.tipoActivo1 = g_enemyTeam[i].datos.tipo1;
+                g_enemyTeam[i].datos.tipoActivo2 = g_enemyTeam[i].datos.tipo2;
+                g_enemyTeam[i].datos.tipoCambiado = false;
+            }
         }
     }
 
@@ -1393,15 +1423,23 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
     } else {
         g_vivo = backup;
         g_vivo.totalEnemigos = g_enemyTeamCount;
-        g_vivo.esEntrenador = true;
-        g_vivo.teraActiva = false;
-        g_vivo.tipoActivo1 = g_vivo.tipo1;
-        g_vivo.tipoActivo2 = g_vivo.tipo2;
-        g_vivo.tipoCambiado = false;
+        if (!backup.esEntrenador) {
+            g_vivo.esEntrenador = true;
+            g_vivo.teraActiva = false;
+            g_vivo.tipoActivo1 = g_vivo.tipo1;
+            g_vivo.tipoActivo2 = g_vivo.tipo2;
+            g_vivo.tipoCambiado = false;
+        }
     }
 }
 
 void refrescarVidaEnVivo() {
+    g_frameSeq++;
+    // Confirmar observaciones pendientes de 1 solo tipo (ej. Tera same-type en dual-type o rotura de Tera)
+    if (g_obsPending && g_obsLastFrame != g_frameSeq && g_obsT1 >= 0 && g_vivo.enCombate && g_vivo.coreParamEncontrado) {
+        g_obsPending = false;
+        aplicarTiposObservados(g_obsT1, g_obsT2);
+    }
     if (!g_enemyUnit) return;
     if (!isReadable(reinterpret_cast<uintptr_t>(g_enemyUnit), 0x710)) {
         g_enemyUnit = nullptr;
@@ -1580,11 +1618,17 @@ static void aplicarTiposObservados(int obsT1, int obsT2) {
         (obsT1 == g_vivo.tipo1 && obsT2 == g_vivo.tipo2) ||
         (obsT2 >= 0 && obsT1 == g_vivo.tipo2 && obsT2 == g_vivo.tipo1);
 
-    // Tera activa si queda en 1 unico tipo igual a teraTipo y difiere del perfil base
+    bool stabConf = (g_activeSlot >= 0 && g_activeSlot < 6) ? g_teraConfirmadaStab[g_activeSlot] : false;
+    if (stabConf && (obsT2 >= 0 || obsT1 != g_vivo.teraTipo)) {
+        stabConf = false;
+        if (g_activeSlot >= 0 && g_activeSlot < 6) g_teraConfirmadaStab[g_activeSlot] = false;
+    }
+
+    // Tera activa si queda en 1 unico tipo igual a teraTipo (y difiere del base o fue confirmada por STAB 2.0x)
     bool esTera = (obsT2 < 0)
         && (g_vivo.teraTipo >= 0 && g_vivo.teraTipo < 18)
         && (obsT1 == g_vivo.teraTipo)
-        && !esBase;
+        && (!esBase || stabConf);
 
     g_vivo.teraActiva = esTera;
     g_vivo.tipoCambiado = !esBase && !esTera;
@@ -1598,6 +1642,14 @@ static void aplicarTiposObservados(int obsT1, int obsT2) {
     }
 }
 
+static void marcarTeraConfirmadaPorStab(int teraTipo) {
+    if (teraTipo < 0 || teraTipo >= 18) return;
+    if (g_activeSlot >= 0 && g_activeSlot < 6) {
+        g_teraConfirmadaStab[g_activeSlot] = true;
+    }
+    aplicarTiposObservados(teraTipo, -1);
+}
+
 static int buscarSlotPorUnidad(void* ptr) {
     if (!ptr) return -1;
     for (int i = 0; i < g_enemyTeamCount; ++i) {
@@ -1609,15 +1661,20 @@ static int buscarSlotPorUnidad(void* ptr) {
     return -1;
 }
 
-HkTrampoline<int, void*, void*, void*, uint8_t, uint8_t, bool> EventCheckDamageAffinityHook =
-    hk::hook::trampoline([](void* launcher, void* attacker, void* defender, uint8_t wazaType, uint8_t defenderType, bool onlyAttacker) -> int {
-        int res = EventCheckDamageAffinityHook.orig(launcher, attacker, defender, wazaType, defenderType, onlyAttacker);
+static void procesarEventoAfinidadOStab(void* arg1, void* arg2, uint8_t arg3, uint8_t arg4, int res) {
+    if (!g_vivo.enCombate) return;
 
-        if (!g_vivo.enCombate || defender == nullptr || defenderType >= 18) {
-            return res;
-        }
+    uintptr_t p1 = reinterpret_cast<uintptr_t>(arg1);
+    uintptr_t p2 = reinterpret_cast<uintptr_t>(arg2);
 
-        // 0. Rastrear cual Pokemon de tu equipo esta activo en campo en directo
+    // RAMA A: Event_CheckDamageAffinity(launcher, attacker=arg1, defender=arg2, wazaType=arg3, defenderType=arg4, onlyAttacker=arg5)
+    if (p2 >= 0x100000ull && arg4 < 18 && isReadable(p2, 0x60)) {
+        void* attacker = arg1;
+        void* defender = arg2;
+        uint8_t wazaType = arg3;
+        uint8_t defenderType = arg4;
+
+        // 0. Rastrear Pokemon aliado activo en campo
         int atkAlly = buscarAliadoPorUnidad(attacker);
         if (atkAlly >= 0) {
             g_activeAllyIdx = atkAlly;
@@ -1632,63 +1689,104 @@ HkTrampoline<int, void*, void*, void*, uint8_t, uint8_t, bool> EventCheckDamageA
         // 1. Detectar cambios de rival en CUALQUIER combate (cambios manuales, Ida y Vuelta, Jefes, Dobles)
         int defSlot = buscarSlotPorUnidad(defender);
         if (defSlot < 0 && attacker != nullptr) {
-            // Si el enemigo es quien ataca a un aliado, activar ese slot rival si cambio y salir
             int atkSlot = buscarSlotPorUnidad(attacker);
             if (atkSlot >= 0) {
                 if (atkSlot != g_activeSlot) {
                     activarSlotEnemigo(atkSlot);
                 }
-                return res;
+                return;
             }
         }
 
         if (defSlot < 0) {
             // Posible Fase 2 de Jefe/Dominante o unidad rival nueva en mitad del combate
             auto* defUnit = reinterpret_cast<btl::BattleUnit*>(defender);
-            if (isReadable(reinterpret_cast<uintptr_t>(defUnit), 0x710) && !esUnidadAliada(defUnit)) {
+            if (isReadable(p2, 0x710) && !esUnidadAliada(defUnit)) {
                 registrarEnemigoEnEquipo(defUnit, nullptr);
                 defSlot = buscarSlotPorUnidad(defender);
             }
         }
 
-        if (defSlot < 0) return res;
+        if (defSlot < 0) return;
         if (defSlot != g_activeSlot) {
             activarSlotEnemigo(defSlot);
         }
+        if (!g_vivo.coreParamEncontrado) return;
 
-        if (!g_vivo.coreParamEncontrado) return res;
-
-        // 2. Acumular tipos defensivos reales observados por cada chequeo de movimiento (wazaType):
-        //    Funciona para Tera (off-type y same-type en dual-type), rotura de cristal Tera,
-        //    Anegar/Soak, Mutatipo/Libero, Respiro/Roost, Condena Silvana, Halloween, etc.
-        static void*   s_lastDef  = nullptr;
-        static uint8_t s_lastWaza = 0xFF;
-        static int     s_obsT1    = -1;
-        static int     s_obsT2    = -1;
-
+        // 2. Acumular tipos defensivos reales observados por chequeo (separando siempre por frame!)
         int dt = static_cast<int>(defenderType);
-        if (defender != s_lastDef || wazaType != s_lastWaza) {
-            // Al cambiar de movimiento evaluado, confirmar los tipos recopilados del chequeo anterior
-            if (s_lastDef == defender && s_obsT1 >= 0) {
-                aplicarTiposObservados(s_obsT1, s_obsT2);
+        bool mismoChequeo = (defender == g_obsLastDef) && (wazaType == g_obsLastWaza) && (g_frameSeq == g_obsLastFrame);
+        if (!mismoChequeo) {
+            if (g_obsPending && g_obsLastDef == defender && g_obsT1 >= 0) {
+                aplicarTiposObservados(g_obsT1, g_obsT2);
             }
-            s_lastDef  = defender;
-            s_lastWaza = wazaType;
-            s_obsT1    = dt;
-            s_obsT2    = -1;
+            g_obsLastDef   = defender;
+            g_obsLastWaza  = wazaType;
+            g_obsLastFrame = g_frameSeq;
+            g_obsT1        = dt;
+            g_obsT2        = -1;
+            g_obsPending   = true;
 
-            // Si aparece de golpe un tipo nuevo distinto a sus tipos base (ej. Tera o Anegar), aplicarlo al instante
+            // Si aparece de golpe un tipo nuevo distinto a sus tipos base (ej. Tera off-type o Anegar), aplicar al instante
             if (dt != g_vivo.tipo1 && dt != g_vivo.tipo2) {
+                g_obsPending = false;
                 aplicarTiposObservados(dt, -1);
             }
         } else {
-            // Mismo movimiento evaluando 2o tipo defensivo del mismo rival
-            if (dt != s_obsT1 && s_obsT2 < 0) {
-                s_obsT2 = dt;
-                aplicarTiposObservados(s_obsT1, s_obsT2);
+            // Mismo frame y mismo movimiento evaluando el 2o tipo defensivo del rival
+            if (dt != g_obsT1 && g_obsT2 < 0) {
+                g_obsT2 = dt;
+                g_obsPending = false;
+                aplicarTiposObservados(g_obsT1, g_obsT2);
             }
         }
+        return;
+    }
 
+    // RAMA B: Event_CalcTypeMatchRatio(launcher, attacker=arg1, wazaType=arg2) -> res = STAB fx32 (0x1000=1.0, 0x1800=1.5, 0x2000=2.0)
+    if (p1 >= 0x100000ull && p2 < 0x10000ull && isReadable(p1, 0x60)) {
+        int wt = static_cast<int>(p2 & 0xFFFFu);
+        if (wt < 0 || wt >= 18) return;
+
+        int atkAlly = buscarAliadoPorUnidad(arg1);
+        if (atkAlly >= 0) {
+            g_activeAllyIdx = atkAlly;
+            g_vivo.aliadoActivoIdx = atkAlly;
+            return;
+        }
+
+        int atkSlot = buscarSlotPorUnidad(arg1);
+        if (atkSlot < 0) return;
+        if (atkSlot != g_activeSlot) {
+            activarSlotEnemigo(atkSlot);
+        }
+        if (!g_vivo.coreParamEncontrado) return;
+
+        if (g_vivo.teraTipo >= 0 && g_vivo.teraTipo < 18 && wt == g_vivo.teraTipo) {
+            bool esBaseTipo = (wt == g_vivo.tipo1 || wt == g_vivo.tipo2);
+            // Tera off-type: recibe STAB 1.5x (0x1800) en un tipo que NO es su tipo base
+            if (!esBaseTipo && res >= 0x1600) {
+                marcarTeraConfirmadaPorStab(wt);
+            }
+            // Tera same-type: recibe STAB 2.0x (0x2000) (excluyendo habilidad Adaptable #91)
+            else if (esBaseTipo && res >= 0x1E00 && g_vivo.habilidad != 91) {
+                marcarTeraConfirmadaPorStab(wt);
+            }
+        }
+    }
+}
+
+HkTrampoline<int, void*, void*, void*, uint8_t, uint8_t, bool> EventTypeAffinityHookA =
+    hk::hook::trampoline([](void* launcher, void* arg1, void* arg2, uint8_t arg3, uint8_t arg4, bool arg5) -> int {
+        int res = EventTypeAffinityHookA.orig(launcher, arg1, arg2, arg3, arg4, arg5);
+        procesarEventoAfinidadOStab(arg1, arg2, arg3, arg4, res);
+        return res;
+    });
+
+HkTrampoline<int, void*, void*, void*, uint8_t, uint8_t, bool> EventTypeAffinityHookB =
+    hk::hook::trampoline([](void* launcher, void* arg1, void* arg2, uint8_t arg3, uint8_t arg4, bool arg5) -> int {
+        int res = EventTypeAffinityHookB.orig(launcher, arg1, arg2, arg3, arg4, arg5);
+        procesarEventoAfinidadOStab(arg1, arg2, arg3, arg4, res);
         return res;
     });
 
@@ -1697,7 +1795,8 @@ void instalarHooksCombate() {
         BattleUnitSetupHook.installAtPtr(pun<void*>(&btl::BattleUnit::Setup));
         BattleUnitHpMinusHook.installAtPtr(pun<void*>(&btl::BattleUnit::HpMinus));
         CoreParamCtor2Hook.installAtPtr(pun<void*>(&pml::pokepara::CoreParam::ctor2));
-        EventCheckDamageAffinityHook.installAtPtr(reinterpret_cast<void*>(&_ZN3btl13EventLauncher25Event_CheckDamageAffinityEPvS1_hhb));
+        EventTypeAffinityHookA.installAtPtr(reinterpret_cast<void*>(&_ZN3btl13EventLauncher24Event_CalcTypeMatchRatioEPvt));
+        EventTypeAffinityHookB.installAtPtr(reinterpret_cast<void*>(&_ZN3btl13EventLauncher25Event_CheckDamageAffinityEPvS1_hhb));
         Logger::log("[PokeHUD_ES] Hooks PK9 v4.0.0 instalados!\n");
     }
 }
