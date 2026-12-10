@@ -2,6 +2,17 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v2.2.2] - 2026-12-10
+### Corregido y Mejorado / Fixed & Improved
+- **Nombres 100% oficiales del juego en toda la Guía de Ruta (35 pasos × 5 idiomas)**:
+  - Corregidos todos los nombres de ciudades, gimnasios, dominantes, escuadrones y jefes a su localización oficial real de *Pokémon Escarlata y Púrpura* extraída directamente del juego (en español: **Pueblo Pirotín**, **Ciudad Cántara**, **Pueblo Hozkailu**, **Base del Escuadrón Tsih**, **Anán / Melo / Henzo / Gus / Erin**, **La Roca en el Muro / El Terror Volador / El Excavador de Acero / El Temblor de Tierra / El Dragón Engañoso**, **Ságita**, **Villa Versui**, **Los tres compatrones**, **Denis / Aroa / Nerina / Levi**, **Caverna Abisal Cero**, **Gran Pugna Académica**, etc., además de correcciones en **FR / IT / DE**).
+- **Ubicación exacta en el mapa (`Mapa: ...`)**:
+  - Añadida una línea dedicada en azul celeste bajo el título de cada paso con la localización real exacta del mapa del juego (`Área 3 (Sur)`, `Área 1 (Oeste)`, `Área 1 (Este)`, `Área 3 (Este)`, `Bosquejada`, `Desierto Rostiz`, `Lago Cazola`, `Área 3 (Norte)`, `Área 2 (Norte)`, `Gruta del Pavor`, `Plaza Cúbica`, `Caverna Abisal Cero`, etc.) para localizar cada objetivo al instante.
+- **Ajuste de diseño sin solapamientos**:
+  - Panel de ruta ligeramente ensanchado (`360px`) y salto automático de línea para la comparativa de nivel de equipo en títulos/jefes largos.
+
+---
+
 ## [v2.2.1] - 2026-12-08
 ### Corregido / Fixed
 - **Detección en directo de Teracristalización en mitad de combate (Entrenadores, Líderes, Team Star y Jefes)**:

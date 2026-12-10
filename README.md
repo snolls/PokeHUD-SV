@@ -42,7 +42,7 @@ El HUD **sin ventana** flota directamente sobre la pantalla del juego y adapta a
 
 ### Guía de Ruta Interactiva Paldea + DLCs / Interactive Route Guide (`L + D-Pad Abajo`)
 
-Oculta por defecto para mantener la pantalla despejada. Al pulsar **`L + D-Pad Abajo`** fuera de combate, despliega un panel flotante en el lateral derecho que **lee automáticamente tu progreso real desde RAM** (35 pasos: Paldea Base, DLC 1 Noroteo, DLC 2 Academia Arándano y Post-Game/Epílogo), destaca tu **Siguiente Paso**, compara tu nivel de equipo, muestra tipos/debilidades/habilidades del jefe y escanea tu **Equipo + 32 Cajas** para recomendarte tus **3 mejores Pokémon propios** (`[EQ]` / `[PC]`).
+Oculta por defecto para mantener la pantalla despejada. Al pulsar **`L + D-Pad Abajo`** fuera de combate, despliega un panel flotante en el lateral derecho que **lee automáticamente tu progreso real desde RAM** (35 pasos con **nombres 100% oficiales y ubicación exacta en el mapa** en 5 idiomas: Paldea Base, DLC 1 Noroteo, DLC 2 Academia Arándano y Post-Game/Epílogo), destaca tu **Siguiente Paso**, compara tu nivel de equipo, muestra tipos/debilidades/habilidades del jefe y escanea tu **Equipo + 32 Cajas** para recomendarte tus **3 mejores Pokémon propios** (`[EQ]` / `[PC]`).
 
 <p align="center">
   <img src="docs/images/route_guide_preview.png" alt="PokeHUD SV Interactive Route Guide Paldea + DLC" width="90%" />
@@ -69,7 +69,7 @@ El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus
 | **Cambios en directo (todo tipo de combate)** | Funciona en **Salvaje, Tera Salvaje, Jefes/Dominantes, Teraincursiones, Líderes, Team Star y Entrenadores**: detecta Teracristalización (off-type y same-type), rotura de cristal Tera, cambios de tipo (`Anegar`, `Mutatipo`, `Respiro`...), cambios de Pokémon rival/aliado, fases de jefes, curaciones y estados alterados. |
 | **Solo debilidades (`x4`/`x2`) e inmunidades (`x0`)** | Tabla Gen 9 limpia y directa (sin ruido de `x0.5`/`x0.25`), adaptada en vivo al Teratipo activo, cambios de tipo e inmunidades por habilidad. |
 | **IVs ocultos (0–31) + Captura desde tu bolsa** | En salvajes, muestra los 6 IVs en 2×3, `%` oficial Gen 9 para las Poké Balls reales de tu bolsa (`KItem`) con **bono de estado** (`x2.5` / `x1.5`) + aviso `Rompe Tera`, y veredicto en 1 píldora contra tus 32 Cajas + Equipo. |
-| **Guía de Ruta Paldea + DLCs (35 pasos)** | Oculta por defecto (`L + D-Pad Abajo`). Auto-detecta desde RAM los Gimnasios, Dominantes, Bases Team Star, Área Cero, Noroteo, Arándano y Epílogo completados; destaca tu Siguiente Paso con tipos, debilidades, desbloqueos y tus **3 mejores counters de tu Equipo + 32 Cajas**. |
+| **Guía de Ruta Paldea + DLCs (35 pasos)** | Oculta por defecto (`L + D-Pad Abajo`). Auto-detecta desde RAM los Gimnasios, Dominantes, Bases Team Star, Área Cero, Noroteo, Arándano y Epílogo completados; muestra **nombres oficiales y ubicación exacta en el mapa** (`Mapa: ...`) en los 5 idiomas, tipos, debilidades, desbloqueos y tus **3 mejores counters de tu Equipo + 32 Cajas**. |
 | **Multi-idioma automático (5 idiomas)** | Auto-detección del idioma de la partida (**ES / EN / FR / IT / DE**) + selector manual en menú (`ZL + R`). |
 | **Compatible con Dynamic FPS** | Compilado en slot **`subsdk8`** (sin `main.npdm` en el paquete de emulador) para convivir sin conflictos con Dynamic FPS (`subsdk9`). |
 

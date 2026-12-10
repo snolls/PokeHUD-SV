@@ -34,9 +34,10 @@ struct PasoRuta {
     uint16_t aceScarlet;   // Especie Ace en Escarlata (0 si mixto)
     uint16_t aceViolet;    // Especie Ace en Purpura (0 si mixto)
     uint16_t sugeridos[3]; // 3 Pokemon recomendados obtenibles para ese punto
-    const char* titulo[5]; // ES, EN, FR, IT, DE (ASCII limpio)
-    const char* lider[5];  // Lider/Jefe + nota corta
-    const char* premio[5]; // Recompensa / desbloqueo
+    const char* titulo[5];    // ES, EN, FR, IT, DE (ASCII limpio, nombres oficiales del juego)
+    const char* ubicacion[5]; // Ubicacion exacta en el mapa del juego (ES, EN, FR, IT, DE)
+    const char* lider[5];     // Lider/Jefe + nota corta
+    const char* premio[5];    // Recompensa / desbloqueo
     uint32_t flagKeys[4];  // Claves oficiales PKHeX SaveBlockAccessor9SV
     bool requireAllKeys;   // true = todas las claves != 0 deben ser true; false = cualquiera
     uint32_t fallbackKey;  // Clave de cierre de fase (ej. KGameClearPaldea)

@@ -601,7 +601,7 @@ static void dibujarGuiaRutaNativa(ImVec4 acento, IdiomaHUD lang, const TextosUI&
     float dispW = ImGui::GetIO().DisplaySize.x;
     if (dispW < 640.0f) dispW = 1280.0f;
 
-    const float panelW = 344.0f;
+    const float panelW = 360.0f;
     const float x0 = dispW - panelW - 24.0f;
     const float yStart = 18.0f;
     const float lineH = ImGui::GetTextLineHeight();
@@ -676,7 +676,15 @@ static void dibujarGuiaRutaNativa(ImVec4 acento, IdiomaHUD lang, const TextosUI&
     char titBuf[72];
     std::snprintf(titBuf, sizeof(titBuf), "#%d %s", static_cast<int>(paso.num), paso.titulo[lIdx]);
     addTextShadow(dl, ImVec2(cx0, y), IM_COL32(252, 254, 255, 255), titBuf);
-    y += lineH + 4.0f;
+    y += lineH + 3.0f;
+
+    // Fila 3.2b: Ubicacion exacta en el mapa del juego (v2.2.2)
+    if (paso.ubicacion[lIdx] && paso.ubicacion[lIdx][0] != '\0') {
+        char mapBuf[80];
+        std::snprintf(mapBuf, sizeof(mapBuf), "%s %s", txt.rutaMapa, paso.ubicacion[lIdx]);
+        addTextShadow(dl, ImVec2(cx0, y), IM_COL32(126, 218, 255, 248), mapBuf);
+        y += lineH + 3.0f;
+    }
 
     // Fila 3.3: Lider/Jefe + comparativa de nivel medio de tu equipo
     const char* liderTxt = paso.lider[lIdx];
@@ -700,8 +708,14 @@ static void dibujarGuiaRutaNativa(ImVec4 acento, IdiomaHUD lang, const TextosUI&
             std::snprintf(eqBuf, sizeof(eqBuf), "%s (%d)", lvPart, diff);
             lvCol = (diff <= -5) ? IM_COL32(255, 112, 112, 255) : IM_COL32(255, 206, 68, 255);
         }
+        float liderW = ImGui::CalcTextSize(liderTxt).x;
         float eqW = ImGui::CalcTextSize(eqBuf).x;
-        addTextShadow(dl, ImVec2(cx0 + cw - eqW, y), lvCol, eqBuf);
+        if (liderW + eqW + 8.0f > cw) {
+            y += lineH + 2.0f;
+            addTextShadow(dl, ImVec2(cx0, y), lvCol, eqBuf);
+        } else {
+            addTextShadow(dl, ImVec2(cx0 + cw - eqW, y), lvCol, eqBuf);
+        }
     }
     y += lineH + 6.0f;
 

@@ -200,6 +200,8 @@ struct TextosUI {
     // Descripcion de habilidad (v2.2.0)
     const char* habInfoOn;
     const char* habInfoOff;
+    // Ubicacion en mapa para Guia de Ruta (v2.2.2)
+    const char* rutaMapa;
 };
 
 inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
@@ -276,7 +278,8 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "L+Abj: Cerrar | L+Izq/Der: Ver | L+Arr: OK",
             "Escaneando tus cajas...",
             "Info Hab: ON",
-            "Info Hab: OFF"
+            "Info Hab: OFF",
+            "Mapa:"
         },
         // 1: EN (English)
         {
@@ -350,7 +353,8 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "L+Down: Close | L+L/R: Browse | L+Up: OK",
             "Scanning your boxes...",
             "Abil Info: ON",
-            "Abil Info: OFF"
+            "Abil Info: OFF",
+            "Map:"
         },
         // 2: FR (Francais)
         {
@@ -424,7 +428,8 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "L+Bas: Fermer | L+G/D: Voir | L+Haut: OK",
             "Analyse des boites...",
             "Info Tal: ON",
-            "Info Tal: OFF"
+            "Info Tal: OFF",
+            "Carte:"
         },
         // 3: IT (Italiano)
         {
@@ -498,7 +503,8 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "L+Giu: Chiudi | L+S/D: Vedi | L+Su: OK",
             "Scansione dei box...",
             "Info Abil: ON",
-            "Info Abil: OFF"
+            "Info Abil: OFF",
+            "Mappa:"
         },
         // 4: DE (Deutsch)
         {
@@ -572,7 +578,8 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "L+Runter: Zu | L+L/R: Wahl | L+Hoch: OK",
             "Scanne Boxen...",
             "Faeh. Info: ON",
-            "Faeh. Info: OFF"
+            "Faeh. Info: OFF",
+            "Karte:"
         }
     };
     int l = static_cast<int>(lang);
