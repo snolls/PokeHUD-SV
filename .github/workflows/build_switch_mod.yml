@@ -120,8 +120,12 @@ jobs:
           open(p, "w").write(txt)
           '
 
-          # Activar render automatico de HUD sin necesidad de pulsar ZL+R
+          # Activar render automatico de HUD sin necesidad de abrir el menu ImGui
           sed -i 's/bool showing = false;/bool showing = true;/g' src/common/src/ui/base/root_element.h
+
+          # Cambiar atajo de menu config ImGui de ZL+R a ZL+D-Pad Arriba (evita conflicto con Apuntar+Enviar Let's Go)
+          sed -i 's/if (isHoldZL() && isPressR())/if ((isHoldZL() \&\& isPressPadUp()) || (isHoldPadUp() \&\& isPressZL()))/g' src/common/src/util/InputUtil.cpp
+          grep -n "isPressPadUp" src/common/src/util/InputUtil.cpp
 
           # Slot subsdk8 para convivir 100% con Dynamic FPS (subsdk9)
           sed -i 's/create_nso(\${variant} "subsdk9")/create_nso(\${variant} "subsdk8")/g' cmake/modules.cmake
@@ -243,7 +247,7 @@ jobs:
           - **`L + R`** (`LB + RB`): Ocultar / Mostrar HUD de combate a placer.
           - **`L + D-Pad Der`** (`LB + Right`): Mostrar / Ocultar descripción de la habilidad rival en combate (oculta por defecto).
           - **`L + D-Pad Abajo`** (`LB + Down`): Mostrar / Ocultar Guía de Ruta Paldea + DLCs fuera de combate (oculta por defecto; `L + Izq/Der` navega, `L + Arriba` marca `[OK]`).
-          - **`ZL + R`** (`LT + RB`): Cambiar tema (**Púrpura / Escarlata**), forzar idioma (**Auto / ES / EN / FR / IT / DE**) o activar **Info Hab.**
+          - **`ZL + D-Pad Arriba`** (`LT + Up`): Cambiar tema (**Púrpura / Escarlata**), forzar idioma (**Auto / ES / EN / FR / IT / DE**) o activar **Info Hab.**
           """
           open("/tmp/release_notes.md", "w", encoding="utf-8").write("\n".join(l.lstrip() for l in body.splitlines()) + "\n")
           EOF

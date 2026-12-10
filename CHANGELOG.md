@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v2.2.3] - 2026-12-10
+### Cambiado / Changed
+- **Atajo del menú de configuración cambiado de `ZL + R` a `ZL + D-Pad Arriba`** (`LT + Arriba` en mando Xbox/PC):
+  - Parcheado `InputUtil::updatePadState` para activar/desactivar el menú flotante con **`ZL + Flecha Arriba`** (en cualquier orden de pulsación), evitando aperturas accidentales al apuntar y lanzar Pokémon con `ZL + R` en modo *Enviar Pokémon* (*Let's Go*).
+  - Actualizados los textos de ayuda del menú en los 5 idiomas (`ES / EN / FR / IT / DE`).
+
+---
+
 ## [v2.2.2] - 2026-12-10
 ### Corregido y Mejorado / Fixed & Improved
 - **Nombres 100% oficiales del juego en toda la Guía de Ruta (35 pasos × 5 idiomas)**:

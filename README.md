@@ -70,7 +70,7 @@ El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus
 | **Solo debilidades (`x4`/`x2`) e inmunidades (`x0`)** | Tabla Gen 9 limpia y directa (sin ruido de `x0.5`/`x0.25`), adaptada en vivo al Teratipo activo, cambios de tipo e inmunidades por habilidad. |
 | **IVs ocultos (0–31) + Captura desde tu bolsa** | En salvajes, muestra los 6 IVs en 2×3, `%` oficial Gen 9 para las Poké Balls reales de tu bolsa (`KItem`) con **bono de estado** (`x2.5` / `x1.5`) + aviso `Rompe Tera`, y veredicto en 1 píldora contra tus 32 Cajas + Equipo. |
 | **Guía de Ruta Paldea + DLCs (35 pasos)** | Oculta por defecto (`L + D-Pad Abajo`). Auto-detecta desde RAM los Gimnasios, Dominantes, Bases Team Star, Área Cero, Noroteo, Arándano y Epílogo completados; muestra **nombres oficiales y ubicación exacta en el mapa** (`Mapa: ...`) en los 5 idiomas, tipos, debilidades, desbloqueos y tus **3 mejores counters de tu Equipo + 32 Cajas**. |
-| **Multi-idioma automático (5 idiomas)** | Auto-detección del idioma de la partida (**ES / EN / FR / IT / DE**) + selector manual en menú (`ZL + R`). |
+| **Multi-idioma automático (5 idiomas)** | Auto-detección del idioma de la partida (**ES / EN / FR / IT / DE**) + selector manual en menú (`ZL + D-Pad Arriba`). |
 | **Compatible con Dynamic FPS** | Compilado en slot **`subsdk8`** (sin `main.npdm` en el paquete de emulador) para convivir sin conflictos con Dynamic FPS (`subsdk9`). |
 
 ---
@@ -82,7 +82,7 @@ El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus
 | **`L + R`** | **`LB + RB`** | **Ocultar o mostrar el HUD de combate a placer** en cualquier momento (sin bloquear controles del juego). |
 | **`L + D-Pad Der`** | **`LB + Derecha`** | **Mostrar / ocultar la descripción de la habilidad rival** en combate (oculta por defecto; mini-tarjeta compacta bajo `Hab:` en los 5 idiomas, sin mover el cursor del menú). |
 | **`L + D-Pad Abajo`** | **`LB + Abajo`** | **Mostrar / ocultar la Guía de Ruta Paldea + DLCs** fuera de combate (oculta por defecto; se auto-oculta al entrar en combate). Con ella abierta: **`L + Izq/Der`** explora pasos, **`L + Arriba`** marca/desmarca `[OK]`. |
-| **`ZL + R`** | **`LT + RB`** | Abrir barra rápida de configuración: cambiar tema (**Púrpura / Escarlata**), forzar idioma (**Auto / ES / EN / FR / IT / DE**) o activar/desactivar **Info Hab.** |
+| **`ZL + D-Pad Arriba`** | **`LT + Arriba`** | Abrir barra rápida de configuración: cambiar tema (**Púrpura / Escarlata**), forzar idioma (**Auto / ES / EN / FR / IT / DE**) o activar/desactivar **Info Hab.** |
 
 > Por defecto, el HUD aparece automáticamente al entrar en combate y se oculta al terminar, sin necesidad de pulsar ningún botón.
 
