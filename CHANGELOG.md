@@ -2,6 +2,15 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v2.2.7] - 2026-12-13
+### Corregido / Fixed
+- **Probabilidad de captura Poké Ball**: fórmula aproximada reemplazada por la fórmula oficial de Pokemon (Gen 8+): `b = 65536 / (255/a)^(1/4)`, probabilidad total `1 - (1 - shakeProb)^4`. Ahora el porcentaje mostrado coincide con el juego real.
+
+### Añadido / Added
+- **Sección FUERTE CONTRA** en HUD de combate: muestra contra qué tipos el Pokémon rival tiene ventaja ofensiva (sus ataques hacen x2/x4), considerando tipos activos y Teracristalización. Ayuda a saber qué tipos de tu equipo son vulnerables al rival.
+
+---
+
 ## [v2.2.6] - 2026-12-13
 ### Cambiado / Changed
 - **Badge de descargas totales en `README.md`**: añadido escudo de shields.io con descargas acumuladas de GitHub Releases (`github/downloads/snolls/PokeHUD-SV/total`).

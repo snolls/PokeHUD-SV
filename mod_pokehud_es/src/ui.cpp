@@ -207,11 +207,44 @@ static int calcularProbCaptura(uint16_t itemId, const DatosEnemigoVivo& vivo, in
     if (a >= 255.0f) return 100;
     if (a <= 0.0f) return 1;
 
-    float prob = std::pow(a / 255.0f, 0.75f) * 100.0f;
-    int pct = static_cast<int>(prob + 0.5f);
+    // Fórmula oficial aproximada Pokemon (Gen 8+):
+    // b = 65536 / (255 / a)^(1/4)
+    // shakeProb = b / 65535
+    // totalProb = 1 - (1 - shakeProb)^4  (4 pruebas de sacudida)
+    float b = 65536.0f / std::pow(255.0f / a, 0.25f);
+    float shakeProb = b / 65535.0f;
+    if (shakeProb >= 1.0f) return 100;
+    if (shakeProb <= 0.0f) return 1;
+    float totalProb = 1.0f - std::pow(1.0f - shakeProb, 4.0f);
+    int pct = static_cast<int>(totalProb * 100.0f + 0.5f);
     if (pct < 1) pct = 1;
     if (pct > 99) pct = 99;
     return pct;
+}
+
+// Tipos contra los que el rival tiene ventaja ofensiva (sus ataques hacen x2/x4)
+// Usa tipos activos (considerando Tera) como atacante contra cada tipo de defensa posible
+static std::vector<int> calcularTiposContraLosCualEsFuerte(const DatosEnemigoVivo& vivo) {
+    std::vector<int> resultado;
+    int t1 = (vivo.tipoActivo1 >= 0 && vivo.tipoActivo1 < 18) ? vivo.tipoActivo1 : vivo.tipo1;
+    int t2 = (vivo.tipoActivo2 >= 0 && vivo.tipoActivo2 < 18 && vivo.tipoActivo2 != vivo.tipoActivo1)
+        ? vivo.tipoActivo2 : -1;
+
+    // Si Teracristal activo, el rival ataca como tipo puro Tera
+    if (vivo.teraActiva && vivo.teraTipo >= 0 && vivo.teraTipo < 18) {
+        t1 = vivo.teraTipo;
+        t2 = -1;
+    }
+
+    for (int def = 0; def < 18; ++def) {
+        float m1 = multiplicadorTipo(t1, def, def);
+        float m2 = (t2 >= 0) ? multiplicadorTipo(t2, def, def) : 1.0f;
+        float maxM = m1 > m2 ? m1 : m2;
+        if (maxM >= 1.9f) { // x2 o x4
+            resultado.push_back(def);
+        }
+    }
+    return resultado;
 }
 
 static const char* tituloJuezLocal(const VeredictoJuez& juez, const TextosUI& txt) {
@@ -1212,6 +1245,14 @@ static void dibujarHUDNativo() {
     }
     if (!ef.inmune0x.empty()) {
         y = drawTypeRow(dl, x0, y, hudW, "x0", IM_COL32(198, 210, 228, 255), ef.inmune0x, lang, abInmune);
+    }
+
+    // 5b. FUERTE CONTRA - tipos que el rival golpea con ventaja (x2/x4)
+    std::vector<int> fuerteContra = calcularTiposContraLosCualEsFuerte(vivo);
+    if (!fuerteContra.empty()) {
+        addTextShadow(dl, ImVec2(x0, y), IM_COL32(204, 218, 240, 235), txt.fuerteContra);
+        y += lineH + 4.0f;
+        y = drawTypeRow(dl, x0, y, hudW, "x2/x4", IM_COL32(255, 140, 60, 255), fuerteContra, lang);
     }
 
     y += 2.0f;

@@ -135,6 +135,7 @@ struct TextosUI {
     const char* salvaje;       // "SALVAJE" / "WILD"
     const char* entrenador;    // "ENTRENADOR" / "TRAINER"
     const char* debilContra;   // "DEBIL CONTRA" / "WEAK TO"
+    const char* fuerteContra;  // "FUERTE CONTRA" / "STRONG VS" (ventaja ofensiva rival)
     const char* resisteInmune; // "RESISTE / INMUNE"
     const char* genetica;      // "GENETICA (IVs 0-31)"
     const char* maxFmt;        // "%d%% (%d/6 MAX)"
@@ -216,6 +217,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "SALVAJE",
             "ENTRENADOR",
             "DEBIL CONTRA",
+            "FUERTE CONTRA",
             "RESISTE / INMUNE",
             "GENETICA (IVs 0-31)",
             "%d%% (%d/6 MAX)",
@@ -291,6 +293,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "WILD",
             "TRAINER",
             "WEAK TO",
+            "STRONG VS",
             "RESISTS / IMMUNE",
             "GENETICS (IVs 0-31)",
             "%d%% (%d/6 MAX)",
@@ -366,6 +369,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "SAUVAGE",
             "DRESSEUR",
             "FAIBLE CONTRE",
+            "FORT CONTRE",
             "RESISTE / IMMUNE",
             "GENETIQUE (IVs 0-31)",
             "%d%% (%d/6 MAX)",
@@ -441,6 +445,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "SELVATICO",
             "ALLENATORE",
             "DEBOLE A",
+            "FORTE CONTRO",
             "RESISTE / IMMUNE",
             "GENETICA (IVs 0-31)",
             "%d%% (%d/6 MAX)",
@@ -516,6 +521,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "WILD",
             "TRAINER",
             "SCHWACH GEGEN",
+            "STARK GEGEN",
             "RESISTENT / IMMUN",
             "GENETIK (DVs 0-31)",
             "%d%% (%d/6 MAX)",
