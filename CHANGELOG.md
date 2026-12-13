@@ -2,6 +2,12 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v2.2.6] - 2026-12-13
+### Cambiado / Changed
+- **Badge de descargas totales en `README.md`**: añadido escudo de shields.io con descargas acumuladas de GitHub Releases (`github/downloads/snolls/PokeHUD-SV/total`).
+
+---
+
 ## [v2.2.5] - 2026-12-13
 ### Cambiado / Changed
 - **Todos los controles de combate pasan de `L` a `ZL`**:

@@ -16,6 +16,9 @@
   <a href="https://github.com/snolls/PokeHUD-SV/releases">
     <img src="https://img.shields.io/github/v/release/snolls/PokeHUD-SV?color=945cfa&label=Release" alt="Latest Release" />
   </a>
+  <a href="https://github.com/snolls/PokeHUD-SV/releases">
+    <img src="https://img.shields.io/github/downloads/snolls/PokeHUD-SV/total?color=4ade80&label=Descargas" alt="Total Downloads" />
+  </a>
   <img src="https://img.shields.io/badge/Game-Scarlet%20%26%20Violet%20v4.0.0-f04740" alt="Game Version" />
   <img src="https://img.shields.io/badge/Languages-ES%20%7C%20EN%20%7C%20FR%20%7C%20IT%20%7C%20DE-2ecc71" alt="5 Languages" />
   <img src="https://img.shields.io/badge/Slot-subsdk8%20(Dynamic%20FPS%20OK)-3b82f6" alt="Dynamic FPS Compatible" />
