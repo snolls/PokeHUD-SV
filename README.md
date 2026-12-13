@@ -79,9 +79,9 @@ El mod detecta automáticamente el idioma de tu partida desde memoria (`MyStatus
 
 | Combinación | Mando Xbox / PC | Acción |
 |---|---|---|
-| **`L + R`** | **`LB + RB`** | **Ocultar o mostrar el HUD de combate a placer** en cualquier momento (sin bloquear controles del juego). |
-| **`L + D-Pad Der`** | **`LB + Derecha`** | **Mostrar / ocultar la descripción de la habilidad rival** en combate (oculta por defecto; mini-tarjeta compacta bajo `Hab:` en los 5 idiomas, sin mover el cursor del menú). |
-| **`L + D-Pad Abajo`** | **`LB + Abajo`** | **Mostrar / ocultar la Guía de Ruta Paldea + DLCs** fuera de combate (oculta por defecto; se auto-oculta al entrar en combate). Con ella abierta: **`L + Izq/Der`** explora pasos, **`L + Arriba`** marca/desmarca `[OK]`. |
+| **`ZL + R`** | **`LT + RB`** | **Ocultar o mostrar el HUD de combate a placer** en cualquier momento (sin bloquear controles del juego). |
+| **`ZL + D-Pad Der`** | **`LT + Derecha`** | **Mostrar / ocultar la descripción de la habilidad rival** en combate (oculta por defecto; mini-tarjeta compacta bajo `Hab:` en los 5 idiomas, sin mover el cursor del menú). |
+| **`ZL + D-Pad Abajo`** | **`LT + Abajo`** | **Mostrar / ocultar la Guía de Ruta Paldea + DLCs** fuera de combate (oculta por defecto; se auto-oculta al entrar en combate). Con ella abierta: **`ZL + Izq/Der`** explora pasos, **`ZL + Arriba`** marca/desmarca `[OK]`. |
 | **`ZL + D-Pad Arriba`** | **`LT + Arriba`** | Abrir barra rápida de configuración: cambiar tema (**Púrpura / Escarlata**), forzar idioma (**Auto / ES / EN / FR / IT / DE**) o activar/desactivar **Info Hab.** |
 
 > Por defecto, el HUD aparece automáticamente al entrar en combate y se oculta al terminar, sin necesidad de pulsar ningún botón.
@@ -119,7 +119,7 @@ Descarga el paquete correspondiente desde la sección [**Releases**](https://git
   - `mod_pokehud_es/src/pokedex_es.h` — Tabla defensiva de tipos Gen 9 y evaluador de IVs.
   - `mod_pokehud_es/src/route_guide.h` / `route_guide.cpp` — Guía de ruta de 35 pasos (Paldea + DLC 1 + DLC 2 + Post-Game) en 5 idiomas con detección automática en RAM y evaluador de counters desde tu Equipo + 32 Cajas.
   - `mod_pokehud_es/src/i18n.h` — Localización completa de UI, tipos, naturalezas, Poké Balls y Guía de Ruta (`ES / EN / FR / IT / DE`).
-  - `mod_pokehud_es/src/ui.cpp` — HUD nativo sin ventana (`ForegroundDrawList`), aviso de peligro por movimientos, comparador de velocidad, captura en vivo y toggle `L + R`.
+  - `mod_pokehud_es/src/ui.cpp` — HUD nativo sin ventana (`ForegroundDrawList`), aviso de peligro por movimientos, comparador de velocidad, captura en vivo y toggle `ZL + R`.
   - `.github/workflows/build_switch_mod.yml` — Pipeline CI/CD en GitHub Actions con compilación automática y publicación de Releases en tags `v*`.
 
 ---
@@ -136,7 +136,7 @@ Consulta todos los cambios detallados en [**CHANGELOG.md**](CHANGELOG.md):
 - **`v1.2.0`**: Detección de Teracristalización activa (recalcula debilidades y counters al Teratipo puro + aviso `Rompe Tera`) y bono de estado alterado en captura (`Dormido/Congelado x2.5`, `Paralizado/Quemado/Envenenado x1.5`) en los 5 idiomas.
 - **`v1.1.0`**: Modo Entrenador inteligente — oculta IVs en combates contra entrenadores y recomienda los 2 mejores Pokémon vivos de tu equipo (`MEJOR EN TU EQUIPO`) en los 5 idiomas.
 - **`v1.0.1`**: Detección precisa de entrenadores con 1 solo Pokémon sin falsos positivos en salvajes.
-- **`v1.0.0`**: Localización automática en 5 idiomas (`ES / EN / FR / IT / DE`), auto-tema Púrpura/Escarlata, probabilidad de captura desde bolsa real (`KItem`), veredicto simple contra 32 cajas y toggle `L + R`.
+- **`v1.0.0`**: Localización automática en 5 idiomas (`ES / EN / FR / IT / DE`), auto-tema Púrpura/Escarlata, probabilidad de captura desde bolsa real (`KItem`), veredicto simple contra 32 cajas y toggle `ZL + R`.
 
 ---
 

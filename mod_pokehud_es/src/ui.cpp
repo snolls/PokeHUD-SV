@@ -577,8 +577,8 @@ static void dibujarGuiaRutaNativa(ImVec4 acento, IdiomaHUD lang, const TextosUI&
     auto& guia = obtenerEstadoGuia();
 
     // Navegacion rapida mientras la guia esta abierta:
-    // L + Izq/Der = explorar pasos | L + Arriba = marcar/desmarcar manualmente
-    if (InputUtil::isHoldL()) {
+    // ZL + Izq/Der = explorar pasos | ZL + Arriba = marcar/desmarcar manualmente
+    if (InputUtil::isHoldZL()) {
         int cur = (g_rutaPasoSel >= 0 && g_rutaPasoSel < totalPasos) ? g_rutaPasoSel : guia.siguientePasoIdx;
         if (InputUtil::isPressPadLeft()) {
             g_rutaPasoSel = (cur > 0) ? (cur - 1) : (totalPasos - 1);
@@ -966,25 +966,25 @@ static void dibujarHUDNativo() {
     bool enCombate = vivo.detectado && vivo.enCombate;
 
     bool toggleHud =
-        (InputUtil::isButtonHold(nn::hid::NpadButton::L) && InputUtil::isButtonPress(nn::hid::NpadButton::R)) ||
-        (InputUtil::isButtonHold(nn::hid::NpadButton::R) && InputUtil::isButtonPress(nn::hid::NpadButton::L));
+        (InputUtil::isButtonHold(nn::hid::NpadButton::ZL) && InputUtil::isButtonPress(nn::hid::NpadButton::R)) ||
+        (InputUtil::isButtonHold(nn::hid::NpadButton::R) && InputUtil::isButtonPress(nn::hid::NpadButton::ZL));
     if (toggleHud) {
         g_hudVisible = !g_hudVisible;
     }
 
     if (enCombate) {
-        // L + D-Pad Der: mostrar / ocultar descripcion de la habilidad rival (oculta por defecto)
+        // ZL + D-Pad Der: mostrar / ocultar descripcion de la habilidad rival (oculta por defecto)
         bool toggleHabDesc =
-            (InputUtil::isHoldL() && InputUtil::isPressPadRight()) ||
-            (InputUtil::isHoldPadRight() && InputUtil::isPressL());
+            (InputUtil::isHoldZL() && InputUtil::isPressPadRight()) ||
+            (InputUtil::isHoldPadRight() && InputUtil::isPressZL());
         if (toggleHabDesc) {
             g_habDescVisible = !g_habDescVisible;
         }
     } else {
-        // L + D-Pad Abajo: mostrar / ocultar Guia de Ruta fuera de combate (oculta por defecto)
+        // ZL + D-Pad Abajo: mostrar / ocultar Guia de Ruta fuera de combate (oculta por defecto)
         bool toggleRuta =
-            (InputUtil::isHoldL() && InputUtil::isPressPadDown()) ||
-            (InputUtil::isHoldPadDown() && InputUtil::isPressL());
+            (InputUtil::isHoldZL() && InputUtil::isPressPadDown()) ||
+            (InputUtil::isHoldPadDown() && InputUtil::isPressZL());
         if (toggleRuta) {
             g_rutaVisible = !g_rutaVisible;
             if (g_rutaVisible) {
@@ -1322,7 +1322,7 @@ static void dibujarHUDNativo() {
         y += bh + 5.0f;
     }
 
-    // 7. Pie sutil L+R
+    // 7. Pie sutil ZL+R
     if (!modoMenu) {
         float hw = ImGui::CalcTextSize(txt.hintToggle).x;
         addTextShadow(dl, ImVec2(x0 + (hudW - hw) * 0.5f, y), IM_COL32(198, 212, 234, 200), txt.hintToggle);

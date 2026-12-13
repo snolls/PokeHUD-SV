@@ -2,6 +2,17 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v2.2.5] - 2026-12-13
+### Cambiado / Changed
+- **Todos los controles de combate pasan de `L` a `ZL`**:
+  - `ZL + R` (`LT + RB`): ocultar/mostrar HUD de combate a placer (antes `L + R`).
+  - `ZL + D-Pad Der` (`LT + Derecha`): mostrar/ocultar descripción de habilidad rival en combate (antes `L + D-Pad Der`).
+  - `ZL + D-Pad Abajo` (`LT + Abajo`): mostrar/ocultar Guía de Ruta fuera de combate (antes `L + D-Pad Abajo`).
+  - Con la Guía abierta: `ZL + Izq/Der` navega pasos, `ZL + Arriba` marca/desmarca `[OK]` (antes `L + Izq/Der` / `L + Arriba`).
+  - Se evita así conflictos al apuntar y lanzar Pokémon con `ZL + R` en modo *Enviar Pokémon* (*Let's Go*).
+
+---
+
 ## [v2.2.4] - 2026-12-13
 ### Corregido / Fixed
 - **Detección equivocada de rival en jefes y Teracristal**: el HUD mostraba al compañero (ej. Nacli) en lugar del Pokémon enemigo/jefe (ej. Bombirdier).

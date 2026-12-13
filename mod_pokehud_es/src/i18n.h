@@ -154,7 +154,7 @@ struct TextosUI {
     const char* juez4IV;
     const char* juezBueno;
     const char* juezNormal;
-    const char* hintToggle;    // "L+R: Ocultar / Mostrar"
+    const char* hintToggle;    // "ZL+R: Ocultar / Mostrar"
     const char* temaPurpura;
     const char* temaEscarlata;
     const char* idiomaAuto;
