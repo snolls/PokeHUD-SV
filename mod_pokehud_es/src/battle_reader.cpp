@@ -1167,7 +1167,7 @@ static void resetearEquipoEnemigo() {
 }
 
 static bool esUnidadAliada(btl::BattleUnit* unit) {
-    if (!isReadable(reinterpret_cast<uintptr_t>(unit), 0x710)) return true;
+    if (!isReadable(reinterpret_cast<uintptr_t>(unit), 0x710)) return false;
     uint8_t myClient = obtenerMyClientID(unit);
 
     // 1. Comprobar pertenencia exacta en pokecon->party[0..4]
@@ -1580,21 +1580,26 @@ HkTrampoline<void, btl::BattleUnit*, short> BattleUnitHpMinusHook =
                 return;
             }
             // Si golpeas a otro Pokemon del equipo rival (o a su BattleUnit espejo), sincronizar HUD!
-            if (self != g_enemyUnit) {
+            bool esEnemigoRegistrado = (self == g_enemyUnit);
+            if (!esEnemigoRegistrado) {
                 for (int i = 0; i < g_enemyTeamCount; ++i) {
                     if (g_enemyTeam[i].valido &&
                         (g_enemyTeam[i].unit == self || g_enemyTeam[i].unitAlt == self)) {
                         activarSlotEnemigo(i);
+                        esEnemigoRegistrado = true;
                         break;
                     }
                 }
             }
-            auto& f = self->impl()->fields;
-            g_enemyUnit = self;
-            g_vivo.detectado = true;
-            g_vivo.enCombate = true;
-            if (f.hpMax > 0) g_vivo.hpMax = f.hpMax;
-            g_vivo.hpActual = f.hp >= 0 ? f.hp : 0;
+            // Solo actualizar g_enemyUnit si es un enemigo ya registrado (evita mostrar aliado/compañero como rival)
+            if (esEnemigoRegistrado) {
+                auto& f = self->impl()->fields;
+                g_enemyUnit = self;
+                g_vivo.detectado = true;
+                g_vivo.enCombate = true;
+                if (f.hpMax > 0) g_vivo.hpMax = f.hpMax;
+                g_vivo.hpActual = f.hp >= 0 ? f.hp : 0;
+            }
         }
     });
 

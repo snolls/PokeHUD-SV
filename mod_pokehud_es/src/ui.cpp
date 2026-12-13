@@ -1151,6 +1151,14 @@ static void dibujarHUDNativo() {
             }
             float spdW = ImGui::CalcTextSize(spdTxt).x + 12.0f;
             drawPill(dl, x0 + hudW - spdW, y - 1.0f, spdTxt, spdBg, spdTx, 6.0f, 1.0f, spdBd);
+        } else if (allyEffSpe > 0 && enemyEffSpe <= 0) {
+            // Velocidad del rival desconocida (PK9 calc no disponible para jefes): no afirmar "TU PRIMERO"
+            const char* spdTxt = txt.velEmpate;
+            ImU32 spdBg = IM_COL32(64, 64, 80, 205);
+            ImU32 spdBd = IM_COL32(160, 174, 200, 195);
+            ImU32 spdTx = IM_COL32(190, 206, 230, 255);
+            float spdW = ImGui::CalcTextSize(spdTxt).x + 12.0f;
+            drawPill(dl, x0 + hudW - spdW, y - 1.0f, spdTxt, spdBg, spdTx, 6.0f, 1.0f, spdBd);
         }
         y += lineH + 7.0f;
 

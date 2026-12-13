@@ -2,6 +2,16 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v2.2.4] - 2026-12-13
+### Corregido / Fixed
+- **Detección equivocada de rival en jefes y Teracristal**: el HUD mostraba al compañero (ej. Nacli) en lugar del Pokémon enemigo/jefe (ej. Bombirdier).
+  - `esUnidadAliada()` ahora devuelve `false` por defecto si no puede verificar la unidad en RAM (antes asumía `true` = aliado).
+  - `BattleUnitHpMinusHook` solo actualiza `g_enemyUnit` si la unidad golpeada está registrada como enemigo en `g_enemyTeam[]` (evita que un aliado dañado se muestre como rival).
+- **Indicador "TU PRIMERO" siempre activo contra jefes/Tera**: cuando la velocidad del rival no es legible (PK9 calc data no disponible), el HUD afirmaba erróneamente que el jugador ataca primero.
+  - Ahora muestra velocidad indeterminada (texto neutro, sin afirmar orden de turno) si `enemyEffSpe <= 0`.
+
+---
+
 ## [v2.2.3] - 2026-12-10
 ### Cambiado / Changed
 - **Atajo del menú de configuración cambiado de `ZL + R` a `ZL + D-Pad Arriba`** (`LT + Arriba` en mando Xbox/PC):
