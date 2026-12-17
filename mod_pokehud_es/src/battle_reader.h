@@ -6,6 +6,7 @@ namespace pokehud {
 struct ComparativaColeccion {
     bool escaneado = false;
     int totalPropios = 0;
+    int especiesUnicas = 0;
 
     // Misma especie
     bool tengoEspecie = false;
@@ -79,6 +80,9 @@ struct DatosEnemigoVivo {
     int naturaleza = -1;
     bool shiny = false;
     bool coreParamEncontrado = false;
+    bool primerTurno = true;
+    bool tieneAmuletoCaptura = false;
+    int medallasGym = -1; // -1 = RAM no leida, 0..8 = medallas de gimnasio reales SV
     int combatesDetectados = 0;
     ComparativaColeccion comp;
     BolsaPokeballs bolsa;

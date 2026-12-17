@@ -142,21 +142,20 @@ static ImVec4 colorCaptura(int pct) {
 
 static float multiplicadorBall(uint16_t itemId, const DatosEnemigoVivo& vivo) {
     int t1 = (vivo.tipoActivo1 >= 0 && vivo.tipoActivo1 < 18) ? vivo.tipoActivo1 : vivo.tipo1;
-    int t2 = (vivo.tipoActivo1 >= 0 && vivo.tipoActivo1 < 18) ? vivo.tipoActivo2 : vivo.tipo2;
+    int t2 = (vivo.tipoActivo2 >= 0 && vivo.tipoActivo2 < 18) ? vivo.tipoActivo2 : vivo.tipo2;
     bool esAgua  = (t1 == AGUA  || t2 == AGUA);
     bool esBicho = (t1 == BICHO || t2 == BICHO);
     switch (itemId) {
         case 2:  return 2.0f;                                          // Ultra Ball
         case 3:  return 1.5f;                                          // Super / Great Ball
         case 6:  return (esAgua || esBicho) ? 3.5f : 1.0f;             // Malla / Net Ball
-        case 7:  return esAgua ? 3.5f : 1.0f;                          // Buceo / Dive Ball
-        case 8:  return (vivo.nivel > 0 && vivo.nivel < 31)
+        case 8:  return (vivo.nivel > 0 && vivo.nivel < 30)
                         ? ((41.0f - static_cast<float>(vivo.nivel)) / 10.0f)
-                        : 1.0f;                                        // Nido / Nest Ball
+                        : 1.0f;                                        // Nido / Nest Ball (Gen IX: < 30)
         case 9:  return vivo.comp.tengoEspecie ? 3.5f : 1.0f;          // Acopio / Repeat Ball
-        case 13: return 3.0f;                                          // Ocaso / Dusk Ball
-        case 15: return 5.0f;                                          // Veloz / Quick Ball T1
-        default: return 1.0f;                                          // Poke/Lujo/Honor/Sana/Turno
+        case 15: return vivo.primerTurno ? 5.0f : 1.0f;                // Veloz / Quick Ball (solo Turno 1)
+        // Buceo (solo en agua) y Ocaso (solo noche/cueva) usan base 1.0x para no inflar falsamente el %
+        default: return 1.0f;                                          // Poke/Lujo/Honor/Sana/Turno/Buceo/Ocaso
     }
 }
 
@@ -193,6 +192,25 @@ static const char* etiquetaEstado(EstadoBatalla st, const TextosUI& txt, ImVec4&
     }
 }
 
+static float penalizacionMedallasSV(int nivelRival, int medallasGym) {
+    // Gen IX (Escarlata / Purpura): si el nivel rival supera el limite de tus medallas de Gimnasio,
+    // se multiplica por 0.8 por cada medalla faltante (0->25, 1->30, ..., 7->60, 8->100).
+    if (medallasGym < 0 || medallasGym >= 8 || nivelRival <= 25) return 1.0f;
+    int req = 8;
+    if (nivelRival <= 30)      req = 1;
+    else if (nivelRival <= 35) req = 2;
+    else if (nivelRival <= 40) req = 3;
+    else if (nivelRival <= 45) req = 4;
+    else if (nivelRival <= 50) req = 5;
+    else if (nivelRival <= 55) req = 6;
+    else if (nivelRival <= 60) req = 7;
+    if (medallasGym >= req) return 1.0f;
+    int faltan = req - medallasGym;
+    float bp = 1.0f;
+    for (int i = 0; i < faltan; ++i) bp *= 0.8f;
+    return bp;
+}
+
 static int calcularProbCaptura(uint16_t itemId, const DatosEnemigoVivo& vivo, int catchRate) {
     if (itemId == 1) return 100; // Master Ball
     float hpMax = static_cast<float>(vivo.hpMax > 0 ? vivo.hpMax : 1);
@@ -200,32 +218,56 @@ static int calcularProbCaptura(uint16_t itemId, const DatosEnemigoVivo& vivo, in
     if (hpCur > hpMax) hpCur = hpMax;
     if (catchRate < 3) catchRate = 3;
 
+    // Formula oficial Gen IX (Pokemon Escarlata y Purpura):
+    // X = ((3*M - 2*H) / (3*M)) * C * B * BP * L * S
     float hpFactor   = (3.0f * hpMax - 2.0f * hpCur) / (3.0f * hpMax);
     float ballMult   = multiplicadorBall(itemId, vivo);
+    float badgePen   = penalizacionMedallasSV(vivo.nivel, vivo.medallasGym);
+    float lowLvlMult = (vivo.nivel > 0 && vivo.nivel <= 13)
+        ? ((36.0f - 2.0f * static_cast<float>(vivo.nivel)) / 10.0f)
+        : 1.0f;
     float statusMult = multiplicadorEstado(vivo.estado);
-    float a = hpFactor * static_cast<float>(catchRate) * ballMult * statusMult;
-    if (a >= 255.0f) return 100;
-    if (a <= 0.0f) return 1;
 
-    // Fórmula oficial aproximada Pokemon (Gen 8+):
-    // b = 65536 / (255 / a)^(1/4)
-    // shakeProb = b / 65535
-    // totalProb = 1 - (1 - shakeProb)^4  (4 pruebas de sacudida)
-    float b = 65536.0f / std::pow(255.0f / a, 0.25f);
-    float shakeProb = b / 65535.0f;
+    float X = hpFactor * static_cast<float>(catchRate) * ballMult * badgePen * lowLvlMult * statusMult;
+    if (X >= 255.0f) return 100;
+    if (X <= 0.0f) return 1;
+
+    // Umbral de sacudida oficial Gen VI-IX:
+    // Y = floor(65536 / (255 / X)^(3/16)), shakeProb = Y / 65536
+    // Captura normal requiere superar TODAS las 4 sacudidas: shakeProb^4
+    float Y = std::floor(65536.0f / std::pow(255.0f / X, 0.1875f));
+    float shakeProb = Y / 65536.0f;
     if (shakeProb >= 1.0f) return 100;
     if (shakeProb <= 0.0f) return 1;
-    float totalProb = 1.0f - std::pow(1.0f - shakeProb, 4.0f);
+    float normalProb = shakeProb * shakeProb * shakeProb * shakeProb;
+
+    // Captura critica Gen IX: CC = floor((X * P * Ch) / 6), critChance = CC / 256 (1 sola sacudida)
+    float dexMult = 0.0f;
+    int uniq = vivo.comp.especiesUnicas;
+    if (uniq > 600)      dexMult = 2.5f;
+    else if (uniq > 450) dexMult = 2.0f;
+    else if (uniq > 300) dexMult = 1.5f;
+    else if (uniq > 150) dexMult = 1.0f;
+    else if (uniq > 30)  dexMult = 0.5f;
+    float charmMult = vivo.tieneAmuletoCaptura ? 2.0f : 1.0f;
+    float cc = std::floor((X * dexMult * charmMult) / 6.0f);
+    float critChance = cc / 256.0f;
+    if (critChance > 1.0f) critChance = 1.0f;
+    if (critChance < 0.0f) critChance = 0.0f;
+
+    float totalProb = critChance * shakeProb + (1.0f - critChance) * normalProb;
     int pct = static_cast<int>(totalProb * 100.0f + 0.5f);
     if (pct < 1) pct = 1;
-    if (pct > 99) pct = 99;
+    if (pct > 99) pct = 99; // 100% solo cuando X >= 255 o Master Ball
     return pct;
 }
 
 // Tipos contra los que el rival tiene ventaja ofensiva (sus ataques hacen x2/x4)
 // Usa tipos activos (considerando Tera) como atacante contra cada tipo de defensa posible
-static std::vector<int> calcularTiposContraLosCualEsFuerte(const DatosEnemigoVivo& vivo) {
-    std::vector<int> resultado;
+// Separa en fuerte4x (x4) y fuerte2x (x2)
+static void calcularTiposContraLosCualEsFuerte(const DatosEnemigoVivo& vivo,
+                                               std::vector<int>& fuerte4x,
+                                               std::vector<int>& fuerte2x) {
     int t1 = (vivo.tipoActivo1 >= 0 && vivo.tipoActivo1 < 18) ? vivo.tipoActivo1 : vivo.tipo1;
     int t2 = (vivo.tipoActivo2 >= 0 && vivo.tipoActivo2 < 18 && vivo.tipoActivo2 != vivo.tipoActivo1)
         ? vivo.tipoActivo2 : -1;
@@ -240,11 +282,12 @@ static std::vector<int> calcularTiposContraLosCualEsFuerte(const DatosEnemigoViv
         float m1 = multiplicadorTipo(t1, def, def);
         float m2 = (t2 >= 0) ? multiplicadorTipo(t2, def, def) : 1.0f;
         float maxM = m1 > m2 ? m1 : m2;
-        if (maxM >= 1.9f) { // x2 o x4
-            resultado.push_back(def);
+        if (maxM >= 3.9f) { // x4
+            fuerte4x.push_back(def);
+        } else if (maxM >= 1.9f) { // x2
+            fuerte2x.push_back(def);
         }
     }
-    return resultado;
 }
 
 static const char* tituloJuezLocal(const VeredictoJuez& juez, const TextosUI& txt) {
@@ -1247,12 +1290,18 @@ static void dibujarHUDNativo() {
         y = drawTypeRow(dl, x0, y, hudW, "x0", IM_COL32(198, 210, 228, 255), ef.inmune0x, lang, abInmune);
     }
 
-    // 5b. FUERTE CONTRA - tipos que el rival golpea con ventaja (x2/x4)
-    std::vector<int> fuerteContra = calcularTiposContraLosCualEsFuerte(vivo);
-    if (!fuerteContra.empty()) {
+    // 5b. FUERTE CONTRA - tipos que el rival golpea con ventaja (x4 / x2)
+    std::vector<int> fuerte4x, fuerte2x;
+    calcularTiposContraLosCualEsFuerte(vivo, fuerte4x, fuerte2x);
+    if (!fuerte4x.empty() || !fuerte2x.empty()) {
         addTextShadow(dl, ImVec2(x0, y), IM_COL32(204, 218, 240, 235), txt.fuerteContra);
         y += lineH + 4.0f;
-        y = drawTypeRow(dl, x0, y, hudW, "x2/x4", IM_COL32(255, 140, 60, 255), fuerteContra, lang);
+        if (!fuerte4x.empty()) {
+            y = drawTypeRow(dl, x0, y, hudW, "x4", IM_COL32(255, 84, 84, 255), fuerte4x, lang);
+        }
+        if (!fuerte2x.empty()) {
+            y = drawTypeRow(dl, x0, y, hudW, "x2", IM_COL32(255, 168, 64, 255), fuerte2x, lang);
+        }
     }
 
     y += 2.0f;

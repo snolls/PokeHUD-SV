@@ -2,6 +2,24 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v2.2.8] - 2026-12-17
+### Corregido / Fixed
+- **Probabilidad de captura real Gen 9 para Pokémon Escarlata y Púrpura v4.0.0 (y v3.0.1)**:
+  - Corregido el error matemático crítico de `v2.2.7` que calculaba `1 - (1 - shakeProb)^4` (probabilidad de superar al menos 1 sacudida, inflando ~12% a ~93%) en lugar de **`shakeProb^4`** (superar las 4 sacudidas).
+  - Aplicada la fórmula oficial completa de **Generación IX (Escarlata y Púrpura)**:
+    - Umbral de sacudida oficial: `Y = floor(65536 / (255 / X)^(3/16))` y `shakeProb = Y / 65536` (`100%` solo cuando `X >= 255` o Master Ball; el resto acotado a `1–99%`).
+    - **Penalización real por Medallas de Gimnasio (`BP`)**: lee tus 8 medallas reales de Paldea desde RAM (idénticas en Escarlata y Púrpura v4.0.0) y aplica `0.8^(medallas_faltantes)` cuando el nivel del salvaje supera tu límite (`25 / 30 / 35 / 40 / 45 / 50 / 55 / 60 / 100`).
+    - **Bono de nivel bajo (`L`)**: `(36 - 2 * Nv) / 10` para Pokémon salvajes de `Nv. ≤ 13`.
+    - **Captura Crítica (`CC`)**: incluye tu número de especies únicas en Cajas + Equipo (`P = 0..2.5`) y detección en RAM del **Amuleto Captura** (`Catching Charm`, Item ID `1267`, `Ch = 2`) en `KItem`.
+  - **Multiplicadores de Poké Balls exactos sin inflación falsa**:
+    - **Veloz Ball**: `x5` únicamente en el **Turno 1**; pasa automáticamente a `x1` en cuanto ocurre daño o estado alterado.
+    - **Nido Ball**: corregido umbral oficial Gen 9 a `Nv. < 30` (antes `< 31`).
+    - **Ocaso Ball** y **Buceo Ball**: base honesta `x1` para no inflar falsamente el porcentaje de día o en tierra firme.
+- **Sección `FUERTE CONTRA` y etiquetas `ZL+`**:
+  - Separadas las ventajas ofensivas del rival en filas `x4` / `x2` y sincronizados los textos de pie de pantalla (`ZL+R`, `ZL+Der`, `ZL+Abj`, `ZL+Izq/Der`, `ZL+Arr`) en los 5 idiomas (`ES / EN / FR / IT / DE`).
+
+---
+
 ## [v2.2.7] - 2026-12-13
 ### Corregido / Fixed
 - **Probabilidad de captura Poké Ball**: fórmula aproximada reemplazada por la fórmula oficial de Pokemon (Gen 8+): `b = 65536 / (255/a)^(1/4)`, probabilidad total `1 - (1 - shakeProb)^4`. Ahora el porcentaje mostrado coincide con el juego real.

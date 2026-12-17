@@ -113,15 +113,15 @@ inline const char* nombreBallLocal(uint16_t itemId, IdiomaHUD lang) {
         case 3: { static constexpr const char* T[5] = {"Super", "Great", "Super", "Mega",  "Super"}; return T[l]; }
         case 4:  return "Poke";
         case 6: { static constexpr const char* T[5] = {"Malla", "Net", "Filet", "Rete", "Netz"}; return T[l]; }
-        case 7: { static constexpr const char* T[5] = {"Buceo*", "Dive*", "Scuba*", "Sub*", "Tauch*"}; return T[l]; }
+        case 7: { static constexpr const char* T[5] = {"Buceo", "Dive", "Scuba", "Sub", "Tauch"}; return T[l]; }
         case 8: { static constexpr const char* T[5] = {"Nido", "Nest", "Faiblo", "Nido", "Nest"}; return T[l]; }
         case 9: { static constexpr const char* T[5] = {"Acopio", "Repeat", "Bis", "Bis", "Wieder"}; return T[l]; }
         case 10:{ static constexpr const char* T[5] = {"Turno", "Timer", "Chrono", "Timer", "Timer"}; return T[l]; }
         case 11:{ static constexpr const char* T[5] = {"Lujo", "Luxury", "Luxe", "Chic", "Luxus"}; return T[l]; }
         case 12:{ static constexpr const char* T[5] = {"Honor", "Premier", "Honor", "Premier", "Premier"}; return T[l]; }
-        case 13:{ static constexpr const char* T[5] = {"Ocaso*", "Dusk*", "Sombre*", "Scuro*", "Finster*"}; return T[l]; }
+        case 13:{ static constexpr const char* T[5] = {"Ocaso", "Dusk", "Sombre", "Scuro", "Finster"}; return T[l]; }
         case 14:{ static constexpr const char* T[5] = {"Sana", "Heal", "Soin", "Cura", "Heil"}; return T[l]; }
-        case 15:{ static constexpr const char* T[5] = {"Veloz T1", "Quick T1", "Rapide T1", "Velox T1", "Flott T1"}; return T[l]; }
+        case 15:{ static constexpr const char* T[5] = {"Veloz", "Quick", "Rapide", "Velox", "Flott"}; return T[l]; }
         default: return "Ball";
     }
 }
@@ -237,7 +237,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "4IV MUY BUENO",
             "BUEN POTENCIAL",
             "IVs NORMALES",
-            "L+R: HUD | L+Der: Info Hab.",
+            "ZL+R: HUD | ZL+Der: Info Hab.",
             "Tema: Purpura",
             "Tema: Escarlata",
             "Auto",
@@ -277,7 +277,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "PC",
             "Listo",
             "Tu equipo: Nv.%d",
-            "L+Abj: Cerrar | L+Izq/Der: Ver | L+Arr: OK",
+            "ZL+Abj: Cerrar | ZL+Izq/Der: Ver | ZL+Arr: OK",
             "Escaneando tus cajas...",
             "Info Hab: ON",
             "Info Hab: OFF",
@@ -313,7 +313,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "4IV VERY GOOD",
             "GOOD POTENTIAL",
             "NORMAL IVs",
-            "L+R: HUD | L+Right: Ability",
+            "ZL+R: HUD | ZL+Right: Ability",
             "Theme: Violet",
             "Theme: Scarlet",
             "Auto",
@@ -353,7 +353,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "PC",
             "Ready",
             "Your party: Lv.%d",
-            "L+Down: Close | L+L/R: Browse | L+Up: OK",
+            "ZL+Down: Close | ZL+L/R: Browse | ZL+Up: OK",
             "Scanning your boxes...",
             "Abil Info: ON",
             "Abil Info: OFF",
@@ -389,7 +389,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "4IV TRES BON",
             "BON POTENTIEL",
             "IVs NORMAUX",
-            "L+R: HUD | L+Droite: Talent",
+            "ZL+R: HUD | ZL+Droite: Talent",
             "Theme: Violet",
             "Theme: Ecarlate",
             "Auto",
@@ -429,7 +429,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "PC",
             "Pret",
             "Ton equipe: N.%d",
-            "L+Bas: Fermer | L+G/D: Voir | L+Haut: OK",
+            "ZL+Bas: Fermer | ZL+G/D: Voir | ZL+Haut: OK",
             "Analyse des boites...",
             "Info Tal: ON",
             "Info Tal: OFF",
@@ -465,7 +465,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "4IV OTTIMO",
             "BUON POTENZIALE",
             "IV NORMALI",
-            "L+R: HUD | L+Destra: Abilita",
+            "ZL+R: HUD | ZL+Destra: Abilita",
             "Tema: Violetto",
             "Tema: Scarlatto",
             "Auto",
@@ -505,7 +505,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "PC",
             "Pronto",
             "Squadra: Lv.%d",
-            "L+Giu: Chiudi | L+S/D: Vedi | L+Su: OK",
+            "ZL+Giu: Chiudi | ZL+S/D: Vedi | ZL+Su: OK",
             "Scansione dei box...",
             "Info Abil: ON",
             "Info Abil: OFF",
@@ -541,7 +541,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "4DV SEHR GUT",
             "GUTES POTENZIAL",
             "NORMALE DVs",
-            "L+R: HUD | L+Rechts: Faehigk.",
+            "ZL+R: HUD | ZL+Rechts: Faehigk.",
             "Design: Purpur",
             "Design: Karmesin",
             "Auto",
@@ -581,7 +581,7 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "PC",
             "Bereit",
             "Dein Team: Lv.%d",
-            "L+Runter: Zu | L+L/R: Wahl | L+Hoch: OK",
+            "ZL+Runter: Zu | ZL+L/R: Wahl | ZL+Hoch: OK",
             "Scanne Boxen...",
             "Faeh. Info: ON",
             "Faeh. Info: OFF",

@@ -645,12 +645,21 @@ static void compararContraColeccion(btl::BattleUnit* enemyUnit) {
 
     uint32_t vistosEc[1024];
     int vistosCnt = 0;
+    uint8_t espBitset[129] = {};
     auto agregarSiNuevo = [&](const ResumenPK9& r) {
         if (r.ec != 0) {
             for (int k = 0; k < vistosCnt; ++k) {
                 if (vistosEc[k] == r.ec) return;
             }
             if (vistosCnt < 1024) vistosEc[vistosCnt++] = r.ec;
+        }
+        if (r.monsNo >= 1 && r.monsNo <= MAX_MONSNO) {
+            int byteIdx = r.monsNo >> 3;
+            uint8_t mask = static_cast<uint8_t>(1u << (r.monsNo & 7));
+            if ((espBitset[byteIdx] & mask) == 0) {
+                espBitset[byteIdx] |= mask;
+                g_vivo.comp.especiesUnicas++;
+            }
         }
         g_vivo.comp.escaneado = true;
         registrarPropio(r, eMons, eT1, eT2);
@@ -785,9 +794,11 @@ static uintptr_t buscarBloqueSaveSV(uint32_t targetKey) {
     return 0;
 }
 
-static void leerBolsaPokeballsSV(BolsaPokeballs& out) {
+static void leerBolsaPokeballsSV(BolsaPokeballs& out, bool* outAmuletoCaptura = nullptr) {
     out = BolsaPokeballs{};
+    if (outAmuletoCaptura) *outAmuletoCaptura = false;
     static constexpr uint32_t KEY_KITEM = 0x21C9BD44u;
+    static constexpr size_t CATCHING_CHARM_ID = 1267u;
     uintptr_t dataPtr = buscarBloqueSaveSV(KEY_KITEM);
     if (!isReadable(dataPtr, 5 + 16 * 16)) return;
 
@@ -817,11 +828,13 @@ static void leerBolsaPokeballsSV(BolsaPokeballs& out) {
     }
 
     const uint8_t* itemsBase = nullptr;
+    bool cifrado = false;
     uint8_t typeCode = decBuf[0];
     uint32_t blkSize = readU32(decBuf + 1);
     // SCTypeCode: OBJECT = 4, ARRAY = 5 (KItem es OBJECT = 4, tamano ~0xBB80)
     if ((typeCode == 4 || typeCode == 5) && blkSize >= 256 && blkSize <= 300000) {
         itemsBase = decBuf + 5;
+        cifrado = true;
     } else {
         // Fallback: comprobar si el bloque ya esta sin cifrar en RAM
         int validRaw = 0;
@@ -847,6 +860,56 @@ static void leerBolsaPokeballsSV(BolsaPokeballs& out) {
             out.count++;
         }
     }
+
+    // Comprobar Amuleto Captura (Catching Charm, Item ID 1267) sin reservar 20KB en stack
+    if (outAmuletoCaptura) {
+        size_t charmOff = CATCHING_CHARM_ID * 16u;
+        if (cifrado) {
+            size_t totalNeed = 5u + charmOff + 8u;
+            if (blkSize >= charmOff + 8u && isReadable(dataPtr, totalNeed)) {
+                for (size_t i = sizeof(decBuf); i < 5u + charmOff; ++i) {
+                    (void)rng.next();
+                }
+                uint8_t cb[8];
+                for (size_t i = 0; i < 8u; ++i) {
+                    cb[i] = raw[5u + charmOff + i] ^ rng.next();
+                }
+                uint32_t pouch = readU32(cb);
+                uint32_t cnt   = readU32(cb + 4);
+                if (pouch != 0xFFFFFFFFu && cnt > 0 && cnt <= 999) {
+                    *outAmuletoCaptura = true;
+                }
+            }
+        } else if (isReadable(dataPtr, charmOff + 8u)) {
+            uint32_t pouch = readU32(raw + charmOff);
+            uint32_t cnt   = readU32(raw + charmOff + 4u);
+            if (pouch != 0xFFFFFFFFu && cnt > 0 && cnt <= 999) {
+                *outAmuletoCaptura = true;
+            }
+        }
+    }
+}
+
+static int contarMedallasGimnasioSV() {
+    if (!bloqueSaveDisponibleSV()) return -1;
+    // 8 medallas de Gimnasio de Paldea (identicas en Escarlata y Purpura v3.0.1 / v4.0.0)
+    static constexpr uint32_t GYM_KEYS[8][2] = {
+        { 0x8485AC3Au, 0x89306FE6u }, // Bicho (Pueblo Pirotin)
+        { 0x26216312u, 0xB4C3AFE6u }, // Planta (Pueblo Altamia)
+        { 0x815F4601u, 0x8205ECADu }, // Electrico (Ciudad Leudal)
+        { 0x16452421u, 0xA803FAADu }, // Agua (Ciudad Cantara)
+        { 0x9457390Du, 0xF90EFD79u }, // Normal (Pueblo Mestura)
+        { 0x1C5C88A5u, 0xCDA61DEDu }, // Fantasma (Pueblo Hozkailu)
+        { 0xD0249A05u, 0x3B819021u }, // Psiquico (Pueblo Alforno)
+        { 0x0A9299BCu, 0x46B6CB30u }, // Hielo (Sierra Napada)
+    };
+    int medallas = 0;
+    for (int i = 0; i < 8; ++i) {
+        if (leerFlagBloqueSV(GYM_KEYS[i][0]) || leerFlagBloqueSV(GYM_KEYS[i][1])) {
+            medallas++;
+        }
+    }
+    return medallas;
 }
 
 bool bloqueSaveDisponibleSV() {
@@ -1390,7 +1453,9 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
     }
 
     compararContraColeccion(unit);
-    leerBolsaPokeballsSV(g_vivo.bolsa);
+    g_vivo.primerTurno = true;
+    g_vivo.medallasGym = contarMedallasGimnasioSV();
+    leerBolsaPokeballsSV(g_vivo.bolsa, &g_vivo.tieneAmuletoCaptura);
     sincronizarHabilidadYMovsEnemigo(unit);
 
     g_vistoEnemigoEnCombate = true;
@@ -1502,6 +1567,9 @@ void refrescarVidaEnVivo() {
     if (maxHp > 0 && curHp >= 0) {
         g_vivo.hpMax = maxHp;
         g_vivo.hpActual = curHp;
+        if (curHp < maxHp || g_vivo.estado != ESTADO_NINGUNO) {
+            g_vivo.primerTurno = false;
+        }
         sincronizarEquipoAliado();
 
         static int s_statusTick = 0;
@@ -1528,7 +1596,7 @@ void refrescarVidaEnVivo() {
         static int s_bagTick = 0;
         if (!g_vivo.esEntrenador && (++s_bagTick >= 120)) {
             s_bagTick = 0;
-            leerBolsaPokeballsSV(g_vivo.bolsa);
+            leerBolsaPokeballsSV(g_vivo.bolsa, &g_vivo.tieneAmuletoCaptura);
         }
 
         if (curHp == 0) {
@@ -1570,6 +1638,9 @@ HkTrampoline<void, btl::BattleUnit*, void*> BattleUnitSetupHook =
 HkTrampoline<void, btl::BattleUnit*, short> BattleUnitHpMinusHook =
     hk::hook::trampoline([](btl::BattleUnit* self, short amount) {
         BattleUnitHpMinusHook.orig(self, amount);
+        if (amount > 0) {
+            g_vivo.primerTurno = false;
+        }
         if (self != nullptr) {
             if (esUnidadAliada(self)) {
                 int allyIdx = buscarAliadoPorUnidad(self);
