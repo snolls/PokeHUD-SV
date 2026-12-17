@@ -1026,6 +1026,10 @@ static void dibujarMenuConfigFlotante(float x, float y, ImVec4 acento, IdiomaHUD
             g_habDescVisible = !g_habDescVisible;
         }
         ImGui::TextDisabled("%s", txt.menuAyuda);
+        const auto& dg = obtenerDiagCombate();
+        ImGui::TextDisabled("v2.2.10 | su:%d hp:%d ev:%d cp:%d c:%d p:%d,%d,%d,%d,%d",
+                            dg.setupCalls, dg.hpMinusCalls, dg.eventCalls, dg.coreParamCalls,
+                            dg.myClient, dg.partyCnt[0], dg.partyCnt[1], dg.partyCnt[2], dg.partyCnt[3], dg.partyCnt[4]);
     }
     ImGui::End();
     ImGui::PopStyleColor(3);

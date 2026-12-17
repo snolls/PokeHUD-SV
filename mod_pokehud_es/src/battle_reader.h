@@ -92,7 +92,17 @@ struct DatosEnemigoVivo {
     int aliadoActivoIdx = 0;
 };
 
+struct DiagCombateSV {
+    int setupCalls = 0;
+    int hpMinusCalls = 0;
+    int eventCalls = 0;
+    int coreParamCalls = 0;
+    int myClient = -1;
+    int partyCnt[5] = {0, 0, 0, 0, 0};
+};
+
 DatosEnemigoVivo& obtenerEnemigoVivo();
+const DiagCombateSV& obtenerDiagCombate();
 void refrescarVidaEnVivo();
 void instalarHooksCombate();
 uint8_t obtenerIdiomaJuegoSV();

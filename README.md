@@ -131,6 +131,9 @@ Descarga el paquete correspondiente desde la sección [**Releases**](https://git
 
 Consulta todos los cambios detallados en [**CHANGELOG.md**](CHANGELOG.md):
 
+- **`v2.2.10`**: **Refuerzo completo de detección en Teraincursiones (Tera Raids)**:
+  - Nuevo hook sobre `CoreParam::ctor` (además de `ctor2`), apertura de `Event_CheckDamageAffinity` sin exigir `enCombate` previo, registro tardío en `HpMinus` y detección dinámica del cliente jefe en `party[0..4]` por PS escalados (sin asumir `party[4]` fijo).
+  - Línea compacta de versión y telemetría de hooks dentro del menú `ZL + D-Pad Arriba` (oculta durante el juego).
 - **`v2.2.9`**: **Soporte completo de Teraincursiones (Tera Raids 1★–7★) y pantalla "Atrapar / No atrapar"** (Escarlata y Púrpura v4.0.0):
   - Corregido el rechazo de jefes con PS escalados (`x5`–`x35`, hasta `65.000` PS `uint16_t`) y auto-detección directa del jefe en `pokecon->party[4]`.
   - Filtrados los 3 entrenadores aliados NPC (`party[0..3]`) para que nunca se confundan con enemigos ni borren el HUD al reaparecer.

@@ -26,6 +26,8 @@ extern "C" void _ZN3btl13EventLauncher25Event_CheckDamageAffinityEPvS1_hhb();
 
 namespace pokehud {
 
+static DiagCombateSV g_diag{};
+
 struct ResumenPK9 {
     uint32_t ec = 0;
     int monsNo = 0;
@@ -83,6 +85,7 @@ static int      g_obsT2        = -1;
 static bool     g_obsPending   = false;
 
 static void aplicarTiposObservados(int obsT1, int obsT2);
+static int buscarSlotPorUnidad(void* ptr);
 
 static constexpr int RECENT_COREPARAM_MAX = 64;
 static uintptr_t g_recentCoreParams[RECENT_COREPARAM_MAX] = {};
@@ -139,6 +142,10 @@ const char* nombreNaturalezaES(int id) {
 
 DatosEnemigoVivo& obtenerEnemigoVivo() {
     return g_vivo;
+}
+
+const DiagCombateSV& obtenerDiagCombate() {
+    return g_diag;
 }
 
 static bool isReadable(uintptr_t addr, size_t size = 8) {
@@ -1242,9 +1249,58 @@ static void resetearEquipoEnemigo() {
     g_vivo.aliadoActivoIdx = 0;
 }
 
-static int obtenerClienteUnidad(btl::BattleUnit* unit, bool& outEsRaidBattle) {
+static int encontrarClienteJefeRaid(btl::POKECON* pokecon, int myClient, bool& outEsRaid) {
+    outEsRaid = false;
+    if (!pokecon || !isReadable(reinterpret_cast<uintptr_t>(pokecon), sizeof(btl::POKECON))) return -1;
+
+    int activos = 0;
+    int maxHpPorCliente[5] = {0, 0, 0, 0, 0};
+    for (int c = 0; c < 5; ++c) {
+        int cnt = pokecon->party[c].memberCount;
+        g_diag.partyCnt[c] = (cnt >= 0 && cnt <= 6) ? cnt : 0;
+        if (cnt >= 1 && cnt <= 6) {
+            activos++;
+            auto* u = pokecon->party[c].members[0];
+            if (u && isReadable(reinterpret_cast<uintptr_t>(u), 0x60)) {
+                int mHp = leerHpUnitU16(u->impl()->fields.hpMax);
+                if (mHp > 0 && mHp <= 65000) maxHpPorCliente[c] = mHp;
+            }
+        }
+    }
+
+    // En Teraincursion hay 4 entrenadores + 1 jefe (5 clientes activos, o party[4] presente)
+    bool tieneP4 = (pokecon->party[4].memberCount >= 1 && pokecon->party[4].memberCount <= 6);
+    if (!tieneP4 && activos < 5) return -1;
+    outEsRaid = true;
+
+    // Identificar el jefe dinamicamente por mayor PS maximos (x5..x35) entre clientes != myClient
+    int bestC = -1;
+    int bestHp = 0;
+    int secondHp = 0;
+    for (int c = 0; c < 5; ++c) {
+        if (c == myClient) continue;
+        int hp = maxHpPorCliente[c];
+        if (hp > bestHp) {
+            secondHp = bestHp;
+            bestHp = hp;
+            bestC = c;
+        } else if (hp > secondHp) {
+            secondHp = hp;
+        }
+    }
+    if (bestC >= 0 && bestHp > 0 && (secondHp == 0 || bestHp >= secondHp * 2)) {
+        return bestC;
+    }
+    return tieneP4 ? 4 : bestC;
+}
+
+static int obtenerClienteUnidad(btl::BattleUnit* unit, bool& outEsRaidBattle, int* outBossClient = nullptr) {
     outEsRaidBattle = false;
+    if (outBossClient) *outBossClient = -1;
     if (!isReadable(reinterpret_cast<uintptr_t>(unit), 0x710)) return -1;
+
+    uint8_t myClient = obtenerMyClientID(unit);
+    g_diag.myClient = static_cast<int>(myClient);
 
     auto* mm = unit->impl()->fields.mainModule;
     if (isReadable(reinterpret_cast<uintptr_t>(mm), sizeof(btl::MainModule))) {
@@ -1252,10 +1308,8 @@ static int obtenerClienteUnidad(btl::BattleUnit* unit, bool& outEsRaidBattle) {
         if (isReadable(reinterpret_cast<uintptr_t>(env), sizeof(btl::BattleEnv))) {
             auto* pokecon = env->pokecon;
             if (isReadable(reinterpret_cast<uintptr_t>(pokecon), sizeof(btl::POKECON))) {
-                // En Teraincursiones (4 entrenadores + 1 jefe), party[4] contiene al jefe Tera Raid
-                if (pokecon->party[4].memberCount >= 1 && pokecon->party[4].memberCount <= 6) {
-                    outEsRaidBattle = true;
-                }
+                int bossC = encontrarClienteJefeRaid(pokecon, static_cast<int>(myClient), outEsRaidBattle);
+                if (outBossClient) *outBossClient = bossC;
                 for (int c = 0; c < 5; ++c) {
                     auto& p = pokecon->party[c];
                     int cnt = p.memberCount <= 6 ? p.memberCount : 6;
@@ -1269,7 +1323,10 @@ static int obtenerClienteUnidad(btl::BattleUnit* unit, bool& outEsRaidBattle) {
 
     uint8_t pokeId = static_cast<uint8_t>(unit->impl()->fields.myID & 0xFF);
     int cid = static_cast<int>(pokeId / 6);
-    if (cid == 4) outEsRaidBattle = true;
+    if (cid == 4) {
+        outEsRaidBattle = true;
+        if (outBossClient && *outBossClient < 0) *outBossClient = 4;
+    }
     return cid;
 }
 
@@ -1277,11 +1334,12 @@ static bool esUnidadAliada(btl::BattleUnit* unit) {
     if (!isReadable(reinterpret_cast<uintptr_t>(unit), 0x710)) return false;
     uint8_t myClient = obtenerMyClientID(unit);
     bool esRaid = false;
-    int cid = obtenerClienteUnidad(unit, esRaid);
+    int bossC = -1;
+    int cid = obtenerClienteUnidad(unit, esRaid, &bossC);
 
-    // En Teraincursiones: clientes 0..3 son los 4 entrenadores aliados, cliente 4 es el jefe Tera Raid
-    if (esRaid) {
-        return (cid >= 0 && cid < 4);
+    // En Teraincursiones: solo bossC es el jefe; los otros 4 clientes son aliados
+    if (esRaid && bossC >= 0) {
+        return (cid >= 0 && cid != bossC);
     }
 
     if (cid >= 0 && cid < 5) {
@@ -1382,8 +1440,9 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
     }
 
     bool esRaidCtx = false;
-    int unitClientId = obtenerClienteUnidad(unit, esRaidCtx);
-    bool esClienteBossRaid = esRaidCtx && (unitClientId == 4);
+    int bossClientId = -1;
+    int unitClientId = obtenerClienteUnidad(unit, esRaidCtx, &bossClientId);
+    bool esClienteBossRaid = esRaidCtx && (bossClientId >= 0) && (unitClientId == bossClientId);
 
     auto& fields = unit->impl()->fields;
     int hpMax = leerHpUnitU16(fields.hpMax);
@@ -1593,15 +1652,18 @@ void refrescarVidaEnVivo() {
         g_obsPending = false;
         aplicarTiposObservados(g_obsT1, g_obsT2);
     }
-    // Auto-deteccion de Jefe de Teraincursion (party[4]) incluso si su Setup usa una ruta distinta a BattleUnit::Setup
+    // Auto-deteccion dinamica de Jefe de Teraincursion en party[0..4]
     if (g_lastMainModule && g_lastBattleEnv &&
         isReadable(reinterpret_cast<uintptr_t>(g_lastMainModule), sizeof(btl::MainModule)) &&
         g_lastMainModule->battleEnv == g_lastBattleEnv &&
         isReadable(reinterpret_cast<uintptr_t>(g_lastBattleEnv), sizeof(btl::BattleEnv))) {
         auto* pokecon = g_lastBattleEnv->pokecon;
-        if (isReadable(reinterpret_cast<uintptr_t>(pokecon), sizeof(btl::POKECON)) &&
-            pokecon->party[4].memberCount >= 1 && pokecon->party[4].memberCount <= 6) {
-            btl::BattleUnit* raidBoss = pokecon->party[4].members[0];
+        int myC = (g_lastMainModule->myClientID < 5) ? static_cast<int>(g_lastMainModule->myClientID) : 0;
+        bool esRaidAuto = false;
+        int bossC = encontrarClienteJefeRaid(pokecon, myC, esRaidAuto);
+        if (esRaidAuto && bossC >= 0 && bossC < 5 &&
+            pokecon->party[bossC].memberCount >= 1 && pokecon->party[bossC].memberCount <= 6) {
+            btl::BattleUnit* raidBoss = pokecon->party[bossC].members[0];
             if (raidBoss && isReadable(reinterpret_cast<uintptr_t>(raidBoss), 0x710)) {
                 bool yaRegistrado = false;
                 for (int i = 0; i < g_enemyTeamCount; ++i) {
@@ -1755,6 +1817,7 @@ void refrescarVidaEnVivo() {
 HkTrampoline<void, btl::BattleUnit*, void*> BattleUnitSetupHook =
     hk::hook::trampoline([](btl::BattleUnit* self, void* setupParam) {
         BattleUnitSetupHook.orig(self, setupParam);
+        g_diag.setupCalls++;
         if (self != nullptr) {
             registrarEnemigoEnEquipo(self, setupParam);
         }
@@ -1763,6 +1826,7 @@ HkTrampoline<void, btl::BattleUnit*, void*> BattleUnitSetupHook =
 HkTrampoline<void, btl::BattleUnit*, short> BattleUnitHpMinusHook =
     hk::hook::trampoline([](btl::BattleUnit* self, short amount) {
         BattleUnitHpMinusHook.orig(self, amount);
+        g_diag.hpMinusCalls++;
         if (amount > 0) {
             g_vivo.primerTurno = false;
         }
@@ -1787,6 +1851,16 @@ HkTrampoline<void, btl::BattleUnit*, short> BattleUnitHpMinusHook =
                     }
                 }
             }
+            // Registro tardio si es el jefe de una Teraincursion que no paso por BattleUnit::Setup
+            if (!esEnemigoRegistrado) {
+                bool esRaid = false;
+                int bossC = -1;
+                int cid = obtenerClienteUnidad(self, esRaid, &bossC);
+                if (esRaid && bossC >= 0 && cid == bossC) {
+                    registrarEnemigoEnEquipo(self, nullptr);
+                    esEnemigoRegistrado = (self == g_enemyUnit) || (buscarSlotPorUnidad(self) >= 0);
+                }
+            }
             // Solo actualizar g_enemyUnit si es un enemigo ya registrado (evita mostrar aliado/compañero como rival)
             if (esEnemigoRegistrado) {
                 auto& f = self->impl()->fields;
@@ -1801,9 +1875,20 @@ HkTrampoline<void, btl::BattleUnit*, short> BattleUnitHpMinusHook =
         }
     });
 
+HkTrampoline<void, pml::pokepara::CoreParam*, short, short, long> CoreParamCtor1Hook =
+    hk::hook::trampoline([](pml::pokepara::CoreParam* self, short monsno, short level, long id) {
+        CoreParamCtor1Hook.orig(self, monsno, level, id);
+        g_diag.coreParamCalls++;
+        if (self != nullptr) {
+            g_recentCoreParams[g_recentIdx] = reinterpret_cast<uintptr_t>(self);
+            g_recentIdx = (g_recentIdx + 1) % RECENT_COREPARAM_MAX;
+        }
+    });
+
 HkTrampoline<void, pml::pokepara::CoreParam*, pml::pokepara::InitialSpec*> CoreParamCtor2Hook =
     hk::hook::trampoline([](pml::pokepara::CoreParam* self, pml::pokepara::InitialSpec* spec) {
         CoreParamCtor2Hook.orig(self, spec);
+        g_diag.coreParamCalls++;
         if (self != nullptr) {
             g_recentCoreParams[g_recentIdx] = reinterpret_cast<uintptr_t>(self);
             g_recentIdx = (g_recentIdx + 1) % RECENT_COREPARAM_MAX;
@@ -1865,8 +1950,7 @@ static int buscarSlotPorUnidad(void* ptr) {
 }
 
 static void procesarEventoAfinidadOStab(void* arg1, void* arg2, uint8_t arg3, uint8_t arg4, int res) {
-    if (!g_vivo.enCombate) return;
-
+    g_diag.eventCalls++;
     uintptr_t p1 = reinterpret_cast<uintptr_t>(arg1);
     uintptr_t p2 = reinterpret_cast<uintptr_t>(arg2);
 
@@ -1889,9 +1973,9 @@ static void procesarEventoAfinidadOStab(void* arg1, void* arg2, uint8_t arg3, ui
             g_vivo.aliadoActivoIdx = defAlly;
         }
 
-        // 1. Detectar cambios de rival en CUALQUIER combate (cambios manuales, Ida y Vuelta, Jefes, Dobles)
+        // 1. Detectar cambios de rival (o jefe Tera Raid incluso si Setup no activo enCombate!)
         int defSlot = buscarSlotPorUnidad(defender);
-        if (defSlot < 0 && attacker != nullptr) {
+        if (defSlot < 0 && attacker != nullptr && g_vivo.enCombate) {
             int atkSlot = buscarSlotPorUnidad(attacker);
             if (atkSlot >= 0) {
                 if (atkSlot != g_activeSlot) {
@@ -1902,7 +1986,7 @@ static void procesarEventoAfinidadOStab(void* arg1, void* arg2, uint8_t arg3, ui
         }
 
         if (defSlot < 0) {
-            // Posible Fase 2 de Jefe/Dominante o unidad rival nueva en mitad del combate
+            // Posible Fase 2 de Jefe/Dominante o Jefe de Teraincursion visto al abrir Luchar / atacar
             auto* defUnit = reinterpret_cast<btl::BattleUnit*>(defender);
             if (isReadable(p2, 0x710) && !esUnidadAliada(defUnit)) {
                 registrarEnemigoEnEquipo(defUnit, nullptr);
@@ -1910,6 +1994,7 @@ static void procesarEventoAfinidadOStab(void* arg1, void* arg2, uint8_t arg3, ui
             }
         }
 
+        if (!g_vivo.enCombate) return;
         if (defSlot < 0) return;
         if (defSlot != g_activeSlot) {
             activarSlotEnemigo(defSlot);
@@ -1947,6 +2032,7 @@ static void procesarEventoAfinidadOStab(void* arg1, void* arg2, uint8_t arg3, ui
     }
 
     // RAMA B: Event_CalcTypeMatchRatio(launcher, attacker=arg1, wazaType=arg2) -> res = STAB fx32 (0x1000=1.0, 0x1800=1.5, 0x2000=2.0)
+    if (!g_vivo.enCombate) return;
     if (p1 >= 0x100000ull && p2 < 0x10000ull && isReadable(p1, 0x60)) {
         int wt = static_cast<int>(p2 & 0xFFFFu);
         if (wt < 0 || wt >= 18) return;
@@ -1997,6 +2083,7 @@ void instalarHooksCombate() {
     if (is_version("3.0.1") || is_version("4.0.0")) {
         BattleUnitSetupHook.installAtPtr(pun<void*>(&btl::BattleUnit::Setup));
         BattleUnitHpMinusHook.installAtPtr(pun<void*>(&btl::BattleUnit::HpMinus));
+        CoreParamCtor1Hook.installAtPtr(pun<void*>(&pml::pokepara::CoreParam::ctor));
         CoreParamCtor2Hook.installAtPtr(pun<void*>(&pml::pokepara::CoreParam::ctor2));
         EventTypeAffinityHookA.installAtPtr(reinterpret_cast<void*>(&_ZN3btl13EventLauncher24Event_CalcTypeMatchRatioEPvt));
         EventTypeAffinityHookB.installAtPtr(reinterpret_cast<void*>(&_ZN3btl13EventLauncher25Event_CheckDamageAffinityEPvS1_hhb));

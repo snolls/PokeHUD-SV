@@ -2,6 +2,16 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v2.2.10] - 2026-12-17
+### Corregido y Mejorado / Fixed & Improved
+- **Detección multi-ruta para Teraincursiones (Tera Raids) en Escarlata y Púrpura v4.0.0**:
+  - Añadido hook sobre `pml::pokepara::CoreParam::ctor` (`0x012615e8`) además de `CoreParam::ctor2` para capturar cualquier `PK9` instanciado en incursiones.
+  - Eliminado el bloqueo `if (!g_vivo.enCombate) return;` en `Event_CheckDamageAffinity` y añadido registro tardío en `BattleUnit::HpMinus`, de modo que abrir `Luchar` o golpear al jefe activa el HUD aunque el jefe no haya pasado por `BattleUnit::Setup`.
+  - **Identificación dinámica del jefe entre `party[0..4]`**: en lugar de asumir siempre `party[4]`, identifica dinámicamente al cliente jefe de la incursión por sus PS escalados frente a los 4 entrenadores aliados.
+  - Añadida línea compacta de versión (`v2.2.10`) y contadores de hooks dentro de la barra de configuración `ZL + D-Pad Arriba` (oculta durante el juego) para verificar en 1 segundo qué hooks disparan en cada modo.
+
+---
+
 ## [v2.2.9] - 2026-12-17
 ### Corregido y Añadido / Fixed & Added
 - **Soporte completo de Teraincursiones (Tera Raids 1★–7★) en Escarlata y Púrpura v4.0.0 (y v3.0.1)**:
