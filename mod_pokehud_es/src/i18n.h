@@ -203,6 +203,9 @@ struct TextosUI {
     const char* habInfoOff;
     // Ubicacion en mapa para Guia de Ruta (v2.2.2)
     const char* rutaMapa;
+    // Teraincursiones (v2.2.9)
+    const char* teraRaid;
+    const char* raidGarantizado;
 };
 
 inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
@@ -281,7 +284,9 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Escaneando tus cajas...",
             "Info Hab: ON",
             "Info Hab: OFF",
-            "Mapa:"
+            "Mapa:",
+            "TERA RAID",
+            "RAID 100%"
         },
         // 1: EN (English)
         {
@@ -357,7 +362,9 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Scanning your boxes...",
             "Abil Info: ON",
             "Abil Info: OFF",
-            "Map:"
+            "Map:",
+            "TERA RAID",
+            "RAID 100%"
         },
         // 2: FR (Francais)
         {
@@ -433,7 +440,9 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Analyse des boites...",
             "Info Tal: ON",
             "Info Tal: OFF",
-            "Carte:"
+            "Carte:",
+            "RAID TERA",
+            "RAID 100%"
         },
         // 3: IT (Italiano)
         {
@@ -509,7 +518,9 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Scansione dei box...",
             "Info Abil: ON",
             "Info Abil: OFF",
-            "Mappa:"
+            "Mappa:",
+            "RAID TERA",
+            "RAID 100%"
         },
         // 4: DE (Deutsch)
         {
@@ -585,7 +596,9 @@ inline const TextosUI& obtenerTextos(IdiomaHUD lang) {
             "Scanne Boxen...",
             "Faeh. Info: ON",
             "Faeh. Info: OFF",
-            "Karte:"
+            "Karte:",
+            "TERA-RAID",
+            "RAID 100%"
         }
     };
     int l = static_cast<int>(lang);

@@ -212,7 +212,7 @@ static float penalizacionMedallasSV(int nivelRival, int medallasGym) {
 }
 
 static int calcularProbCaptura(uint16_t itemId, const DatosEnemigoVivo& vivo, int catchRate) {
-    if (itemId == 1) return 100; // Master Ball
+    if (itemId == 1 || vivo.esTeraRaid) return 100; // Master Ball o captura tras Teraincursion (100% garantizada)
     float hpMax = static_cast<float>(vivo.hpMax > 0 ? vivo.hpMax : 1);
     float hpCur = static_cast<float>(vivo.hpActual >= 0 ? vivo.hpActual : 0);
     if (hpCur > hpMax) hpCur = hpMax;
@@ -384,9 +384,11 @@ static float drawCaptureSection(ImDrawList* dl, float x0, float y, float hudW,
 
     float lineH = ImGui::GetTextLineHeight();
     addTextShadow(dl, ImVec2(x0, y), IM_COL32(204, 218, 240, 235), txt.captura);
-    const char* subCap = vivo.teraActiva ? txt.rompeTera : (vivo.bolsa.leida ? txt.tuBolsa : txt.basico);
+    const char* subCap = vivo.esTeraRaid ? txt.raidGarantizado
+        : (vivo.teraActiva ? txt.rompeTera : (vivo.bolsa.leida ? txt.tuBolsa : txt.basico));
     float subW = ImGui::CalcTextSize(subCap).x;
-    ImU32 subCol = vivo.teraActiva ? IM_COL32(82, 234, 255, 255) : IM_COL32(190, 206, 230, 220);
+    ImU32 subCol = vivo.esTeraRaid ? IM_COL32(68, 244, 162, 255)
+        : (vivo.teraActiva ? IM_COL32(82, 234, 255, 255) : IM_COL32(190, 206, 230, 220));
     addTextShadow(dl, ImVec2(x0 + hudW - subW, y), subCol, subCap);
     y += lineH + 4.0f;
 
@@ -1096,9 +1098,12 @@ static void dibujarHUDNativo() {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     if (!dl) return;
 
-    const float x0 = 26.0f;
-    const float yStart = 18.0f;
+    float dispW = ImGui::GetIO().DisplaySize.x;
+    if (dispW < 640.0f) dispW = 1280.0f;
     const float hudW = 336.0f;
+    // En Teraincursiones, situar el HUD arriba a la derecha para no tapar las barras de PS de los 3 aliados NPC
+    const float x0 = vivo.esTeraRaid ? (dispW - hudW - 26.0f) : 26.0f;
+    const float yStart = 18.0f;
     const float lineH = ImGui::GetTextLineHeight();
     float y = yStart;
 
@@ -1119,7 +1124,9 @@ static void dibujarHUDNativo() {
         addTextShadow(dl, ImVec2(cx, y), IM_COL32(194, 208, 232, 230), dexTxt);
 
         char modoBuf[32];
-        if (vivo.esEntrenador) {
+        if (vivo.esTeraRaid) {
+            std::snprintf(modoBuf, sizeof(modoBuf), "%s", txt.teraRaid);
+        } else if (vivo.esEntrenador) {
             if (vivo.totalEnemigos > 1) {
                 std::snprintf(modoBuf, sizeof(modoBuf), "%s %d/%d", txt.entrenador, vivo.slotActivo + 1, vivo.totalEnemigos);
             } else {
@@ -1129,8 +1136,8 @@ static void dibujarHUDNativo() {
             std::snprintf(modoBuf, sizeof(modoBuf), "%s", txt.salvaje);
         }
         float modoPillW = ImGui::CalcTextSize(modoBuf).x + 12.0f;
-        ImU32 modoBg = vivo.esEntrenador ? IM_COL32(106, 58, 198, 205) : IM_COL32(16, 142, 98, 205);
-        ImU32 modoBd = vivo.esEntrenador ? IM_COL32(182, 140, 255, 180) : IM_COL32(72, 240, 172, 180);
+        ImU32 modoBg = vivo.esTeraRaid ? IM_COL32(22, 128, 172, 225) : (vivo.esEntrenador ? IM_COL32(106, 58, 198, 205) : IM_COL32(16, 142, 98, 205));
+        ImU32 modoBd = vivo.esTeraRaid ? IM_COL32(98, 236, 255, 220) : (vivo.esEntrenador ? IM_COL32(182, 140, 255, 180) : IM_COL32(72, 240, 172, 180));
         drawPill(dl, x0 + hudW - modoPillW, y - 2.0f, modoBuf, modoBg, IM_COL32(255, 255, 255, 255), 6.0f, 2.0f, modoBd);
 
         char nvTxt[20];
@@ -1419,8 +1426,9 @@ static void dibujarHUDNativo() {
         y += lineH + 2.0f;
     }
 
-    // Franja vertical luminosa minimalista en el margen izquierdo (sin ventana ni marco!)
-    dl->AddRectFilled(ImVec2(x0 - 9.0f, yStart + 2.0f), ImVec2(x0 - 6.0f, y - 2.0f), toU32(acento), 2.0f);
+    // Franja vertical luminosa minimalista en el margen lateral (izquierda normal, derecha en Tera Raid)
+    float barX = vivo.esTeraRaid ? (x0 + hudW + 6.0f) : (x0 - 9.0f);
+    dl->AddRectFilled(ImVec2(barX, yStart + 2.0f), ImVec2(barX + 3.0f, y - 2.0f), toU32(acento), 2.0f);
 
     if (modoMenu) {
         dibujarMenuConfigFlotante(x0, y + 6.0f, acento, lang, txt, true);

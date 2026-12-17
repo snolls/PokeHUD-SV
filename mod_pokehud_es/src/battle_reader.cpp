@@ -38,8 +38,8 @@ struct SlotEnemigo {
     btl::BattleUnit* unitAlt = nullptr;
     const uint8_t* corePtr = nullptr;
     const uint8_t* corePtrAlt = nullptr;
-    short lastHpUnit = -1;
-    short lastHpAlt = -1;
+    int lastHpUnit = -1;
+    int lastHpAlt = -1;
     uint32_t ec = 0;
     DatosEnemigoVivo datos{};
     bool valido = false;
@@ -210,7 +210,13 @@ static EstadoBatalla leerEstadoDesdeCorePtr(const uint8_t* corePtr) {
 }
 
 // Descifra en copia local un PK9 (CoreData 0x148 + CalcData 0x10) SIN tocar memoria del juego
-static bool intentarDecodificarPK9(const uint8_t* corePtr, const uint8_t* calcPtr, short expectedMaxHp) {
+static inline int leerHpUnitU16(short v) {
+    return static_cast<int>(static_cast<uint16_t>(v));
+}
+
+static int g_lastDecodedPk9MaxHp = 0;
+
+static bool intentarDecodificarPK9(const uint8_t* corePtr, const uint8_t* calcPtr, int expectedMaxHp, bool allowScaledHp = false) {
     uint8_t rawCore[0x148];
     uint8_t rawCalc[0x10];
     std::memcpy(rawCore, corePtr, sizeof(rawCore));
@@ -267,10 +273,13 @@ static bool intentarDecodificarPK9(const uint8_t* corePtr, const uint8_t* calcPt
         }
     }
 
-    // Validar coincidencia con el combate actual
+    // Validar coincidencia con el combate actual (en Tera Raids y Dominantes, hpMax esta multiplicado x2..x35)
     if (expectedMaxHp > 0) {
-        bool matchHp = (maxHp == expectedMaxHp) || (hpBlockB == expectedMaxHp);
-        if (!matchHp) return false;
+        bool matchExact = (maxHp == expectedMaxHp) || (hpBlockB == expectedMaxHp);
+        int baseHp = (maxHp > 0) ? maxHp : hpBlockB;
+        bool matchScaled = allowScaledHp && (baseHp >= 10) && (baseHp <= 1000)
+                        && (expectedMaxHp > baseHp) && (expectedMaxHp <= baseHp * 50);
+        if (!matchExact && !matchScaled) return false;
     }
 
     if (level < 1 || level > 100) level = 1;
@@ -299,7 +308,9 @@ static bool intentarDecodificarPK9(const uint8_t* corePtr, const uint8_t* calcPt
     g_vivo.tipoCambiado = false;
     g_vivo.teraTipo     = teraTipo;
     g_vivo.nivel        = level;
-    if (maxHp > 0) g_vivo.hpMax = maxHp;
+    g_lastDecodedPk9MaxHp = (maxHp > 0) ? maxHp : hpBlockB;
+    if (expectedMaxHp > 0) g_vivo.hpMax = expectedMaxHp;
+    else if (maxHp > 0)    g_vivo.hpMax = maxHp;
 
     // Orden HUD: PS, Atk, Def, SpA, SpD, Vel
     g_vivo.ivs[0] = ivHp;
@@ -350,51 +361,51 @@ static bool intentarDecodificarPK9(const uint8_t* corePtr, const uint8_t* calcPt
     return true;
 }
 
-static bool intentarLeerAccessor(pml::pokepara::Accessor* accessor, short expectedMaxHp) {
+static bool intentarLeerAccessor(pml::pokepara::Accessor* accessor, int expectedMaxHp, bool allowScaledHp = false) {
     if (!isReadable(reinterpret_cast<uintptr_t>(accessor), sizeof(pml::pokepara::Accessor))) return false;
     uintptr_t coreAddr = reinterpret_cast<uintptr_t>(accessor->coreData);
     uintptr_t calcAddr = reinterpret_cast<uintptr_t>(accessor->calcData);
     if (!isReadable(coreAddr, 0x148)) return false;
     const uint8_t* calcPtr = isReadable(calcAddr, 0x10) ? reinterpret_cast<const uint8_t*>(calcAddr) : nullptr;
-    return intentarDecodificarPK9(reinterpret_cast<const uint8_t*>(coreAddr), calcPtr, expectedMaxHp);
+    return intentarDecodificarPK9(reinterpret_cast<const uint8_t*>(coreAddr), calcPtr, expectedMaxHp, allowScaledHp);
 }
 
-static bool intentarLeerCoreParam(uintptr_t cand, short expectedMaxHp) {
+static bool intentarLeerCoreParam(uintptr_t cand, int expectedMaxHp, bool allowScaledHp = false) {
     if (!isReadable(cand, 0x80)) return false;
 
     // Caso 1: cand es CoreParam* (m_accessor en +0x70)
     auto* coreInst = reinterpret_cast<pml::pokepara::CoreParam::instance*>(cand);
-    if (intentarLeerAccessor(coreInst->fields.m_accessor, expectedMaxHp)) return true;
+    if (intentarLeerAccessor(coreInst->fields.m_accessor, expectedMaxHp, allowScaledHp)) return true;
 
     // Caso 2: cand es Accessor* directo
-    if (intentarLeerAccessor(reinterpret_cast<pml::pokepara::Accessor*>(cand), expectedMaxHp)) return true;
+    if (intentarLeerAccessor(reinterpret_cast<pml::pokepara::Accessor*>(cand), expectedMaxHp, allowScaledHp)) return true;
 
     // Caso 3: cand es PK9 raw contiguo (CoreData 0x148 + CalcData 0x10 = 0x158)
     if (isReadable(cand, 0x158)) {
         const auto* base = reinterpret_cast<const uint8_t*>(cand);
-        if (intentarDecodificarPK9(base, base + 0x148, expectedMaxHp)) return true;
+        if (intentarDecodificarPK9(base, base + 0x148, expectedMaxHp, allowScaledHp)) return true;
     }
 
     return false;
 }
 
-static bool escanearBloquePunteros(uintptr_t base, size_t startOff, size_t endOff, short hpMax) {
+static bool escanearBloquePunteros(uintptr_t base, size_t startOff, size_t endOff, int hpMax, bool allowScaledHp = false) {
     if (!isReadable(base, 8)) return false;
 
     for (size_t off = startOff; off < endOff; off += 8) {
         if (!isReadable(base + off, 8)) break;
 
-        if (intentarLeerCoreParam(base + off, hpMax)) return true;
+        if (intentarLeerCoreParam(base + off, hpMax, allowScaledHp)) return true;
 
         uintptr_t cand = *reinterpret_cast<uintptr_t*>(base + off);
-        if (intentarLeerCoreParam(cand, hpMax)) return true;
+        if (intentarLeerCoreParam(cand, hpMax, allowScaledHp)) return true;
 
         // 1 nivel de indireccion (ej. PokemonParam wrapper -> CoreParam*)
         if (isReadable(cand, 0x20)) {
             for (size_t sub = 0x00; sub <= 0x80; sub += 8) {
                 if (!isReadable(cand + sub, 8)) break;
                 uintptr_t subPtr = *reinterpret_cast<uintptr_t*>(cand + sub);
-                if (intentarLeerCoreParam(subPtr, hpMax)) return true;
+                if (intentarLeerCoreParam(subPtr, hpMax, allowScaledHp)) return true;
             }
         }
     }
@@ -1194,9 +1205,11 @@ static void activarSlotEnemigo(int slot) {
 
     if (isReadable(reinterpret_cast<uintptr_t>(g_enemyUnit), 0x60)) {
         auto& f = g_enemyUnit->impl()->fields;
-        if (f.hpMax > 0 && f.hpMax <= 9999) {
-            g_vivo.hpMax = f.hpMax;
-            g_vivo.hpActual = f.hp >= 0 ? f.hp : 0;
+        int mHp = leerHpUnitU16(f.hpMax);
+        int cHp = leerHpUnitU16(f.hp);
+        if (mHp > 0 && mHp <= 65000 && cHp <= mHp) {
+            g_vivo.hpMax = mHp;
+            g_vivo.hpActual = cHp;
         }
     }
     sincronizarHabilidadYMovsEnemigo(g_enemyUnit);
@@ -1229,35 +1242,52 @@ static void resetearEquipoEnemigo() {
     g_vivo.aliadoActivoIdx = 0;
 }
 
-static bool esUnidadAliada(btl::BattleUnit* unit) {
-    if (!isReadable(reinterpret_cast<uintptr_t>(unit), 0x710)) return false;
-    uint8_t myClient = obtenerMyClientID(unit);
+static int obtenerClienteUnidad(btl::BattleUnit* unit, bool& outEsRaidBattle) {
+    outEsRaidBattle = false;
+    if (!isReadable(reinterpret_cast<uintptr_t>(unit), 0x710)) return -1;
 
-    // 1. Comprobar pertenencia exacta en pokecon->party[0..4]
     auto* mm = unit->impl()->fields.mainModule;
     if (isReadable(reinterpret_cast<uintptr_t>(mm), sizeof(btl::MainModule))) {
         auto* env = mm->battleEnv;
         if (isReadable(reinterpret_cast<uintptr_t>(env), sizeof(btl::BattleEnv))) {
             auto* pokecon = env->pokecon;
             if (isReadable(reinterpret_cast<uintptr_t>(pokecon), sizeof(btl::POKECON))) {
-                auto& myParty = pokecon->party[myClient];
-                int myCnt = myParty.memberCount <= 6 ? myParty.memberCount : 6;
-                for (int i = 0; i < myCnt; ++i) {
-                    if (myParty.members[i] == unit) return true;
+                // En Teraincursiones (4 entrenadores + 1 jefe), party[4] contiene al jefe Tera Raid
+                if (pokecon->party[4].memberCount >= 1 && pokecon->party[4].memberCount <= 6) {
+                    outEsRaidBattle = true;
                 }
                 for (int c = 0; c < 5; ++c) {
-                    if (c == myClient) continue;
-                    auto& otherParty = pokecon->party[c];
-                    int cnt = otherParty.memberCount <= 6 ? otherParty.memberCount : 6;
+                    auto& p = pokecon->party[c];
+                    int cnt = p.memberCount <= 6 ? p.memberCount : 6;
                     for (int i = 0; i < cnt; ++i) {
-                        if (otherParty.members[i] == unit) return false;
+                        if (p.members[i] == unit) return c;
                     }
                 }
             }
         }
     }
 
-    // 2. Fallback seguro: usar SOLO el byte bajo de myID (evita basura en bytes altos de int myID)
+    uint8_t pokeId = static_cast<uint8_t>(unit->impl()->fields.myID & 0xFF);
+    int cid = static_cast<int>(pokeId / 6);
+    if (cid == 4) outEsRaidBattle = true;
+    return cid;
+}
+
+static bool esUnidadAliada(btl::BattleUnit* unit) {
+    if (!isReadable(reinterpret_cast<uintptr_t>(unit), 0x710)) return false;
+    uint8_t myClient = obtenerMyClientID(unit);
+    bool esRaid = false;
+    int cid = obtenerClienteUnidad(unit, esRaid);
+
+    // En Teraincursiones: clientes 0..3 son los 4 entrenadores aliados, cliente 4 es el jefe Tera Raid
+    if (esRaid) {
+        return (cid >= 0 && cid < 4);
+    }
+
+    if (cid >= 0 && cid < 5) {
+        return (cid == static_cast<int>(myClient));
+    }
+
     uint8_t pokeId = static_cast<uint8_t>(unit->impl()->fields.myID & 0xFF);
     return (pokeId / 6) == myClient;
 }
@@ -1331,14 +1361,19 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
         resetearEquipoEnemigo();
     }
 
-    // Si es un Pokemon de TU equipo:
-    // - Si ya habiamos visto enemigos antes, significa que empezo combate nuevo reutilizando misma RAM -> reset!
-    // - Registramos su EC/IVs/TID para comparativa y filtro anti-aliados.
+    // Si es un Pokemon de TU equipo (o aliado NPC en Teraincursion):
+    // - En combates normales, si ya habiamos visto enemigos antes en otra batalla con misma RAM -> reset!
+    // - En Tera Raid NO resetear si un aliado reaparece tras debilitarse.
     if (esUnidadAliada(unit)) {
-        if (g_vistoEnemigoEnCombate) {
+        if (g_vistoEnemigoEnCombate && !g_vivo.esTeraRaid && !g_vivo.enCombate) {
             resetearEquipoEnemigo();
         }
-        registrarAliadoDelJugador(unit, setupParam);
+        bool esRaid = false;
+        int cid = obtenerClienteUnidad(unit, esRaid);
+        uint8_t myClient = obtenerMyClientID(unit);
+        if (!esRaid || cid == static_cast<int>(myClient)) {
+            registrarAliadoDelJugador(unit, setupParam);
+        }
         return;
     }
 
@@ -1346,12 +1381,18 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
         g_playerTidSid = resolverTidJugadorSV();
     }
 
-    auto& fields = unit->impl()->fields;
-    short hpMax = fields.hpMax;
-    short hpCur = fields.hp;
+    bool esRaidCtx = false;
+    int unitClientId = obtenerClienteUnidad(unit, esRaidCtx);
+    bool esClienteBossRaid = esRaidCtx && (unitClientId == 4);
 
-    // Ignorar unidades dummy/vacias sin vida maxima valida
-    if (hpMax <= 0 || hpMax > 9999) return;
+    auto& fields = unit->impl()->fields;
+    int hpMax = leerHpUnitU16(fields.hpMax);
+    int hpCur = leerHpUnitU16(fields.hp);
+
+    // Ignorar unidades dummy/vacias sin vida maxima valida (en Tera Raids 5*-7* hpMax supera 9999;
+    // para party[4] permitimos hpMax == 0 si el HP se inicializa despues de Setup)
+    if (!esClienteBossRaid && (hpMax <= 0 || hpMax > 65000 || hpCur > hpMax)) return;
+    if (esClienteBossRaid && (hpMax > 65000 || (hpMax > 0 && hpCur > hpMax))) return;
 
     DatosEnemigoVivo backup = g_vivo;
 
@@ -1359,24 +1400,56 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
     g_vivo.detectado = true;
     g_vivo.enCombate = true;
     g_vivo.hpMax = hpMax;
-    g_vivo.hpActual = hpCur >= 0 ? hpCur : 0;
+    g_vivo.hpActual = hpCur;
     g_vivo.combatesDetectados = backup.combatesDetectados + (g_enemyTeamCount == 0 ? 1 : 0);
     g_lastDecodedTidSid = 0;
     g_lastDecodedEc = 0;
     g_lastDecodedHasOt = false;
+    g_lastDecodedPk9MaxHp = 0;
 
     bool leido = false;
-    if (escanearBloquePunteros(reinterpret_cast<uintptr_t>(unit), 0x08, 0x780, hpMax)) {
-        leido = true;
-    } else if (escanearBloquePunteros(reinterpret_cast<uintptr_t>(setupParam), 0x00, 0x120, hpMax)) {
-        leido = true;
-    } else {
-        for (int k = 0; k < RECENT_COREPARAM_MAX; ++k) {
-            int idx = (g_recentIdx - 1 - k + RECENT_COREPARAM_MAX) % RECENT_COREPARAM_MAX;
-            uintptr_t cp = g_recentCoreParams[idx];
-            if (cp != 0 && intentarLeerCoreParam(cp, hpMax)) {
-                leido = true;
-                break;
+    // Pasada 1: coincidencia exacta de PS maximos (combates normales, entrenadores, salvajes, Wild Tera)
+    if (hpMax > 0) {
+        if (escanearBloquePunteros(reinterpret_cast<uintptr_t>(unit), 0x08, 0x780, hpMax, false)) {
+            leido = true;
+        } else if (escanearBloquePunteros(reinterpret_cast<uintptr_t>(setupParam), 0x00, 0x120, hpMax, false)) {
+            leido = true;
+        } else {
+            for (int k = 0; k < RECENT_COREPARAM_MAX; ++k) {
+                int idx = (g_recentIdx - 1 - k + RECENT_COREPARAM_MAX) % RECENT_COREPARAM_MAX;
+                uintptr_t cp = g_recentCoreParams[idx];
+                if (cp != 0 && intentarLeerCoreParam(cp, hpMax, false)) {
+                    leido = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    // Pasada 2: PS multiplicados (Jefes de Teraincursion x5..x35 y Dominantes Fase 2 x2)
+    // o lectura directa desde unit/setupParam para party[4] si hpMax aun es 0
+    if (!leido) {
+        int scanHp = esClienteBossRaid ? 0 : hpMax;
+        if (escanearBloquePunteros(reinterpret_cast<uintptr_t>(unit), 0x08, 0x780, scanHp, true)) {
+            leido = true;
+        } else if (escanearBloquePunteros(reinterpret_cast<uintptr_t>(setupParam), 0x00, 0x120, scanHp, true)) {
+            leido = true;
+        } else if (hpMax > 0) {
+            for (int k = 0; k < RECENT_COREPARAM_MAX; ++k) {
+                int idx = (g_recentIdx - 1 - k + RECENT_COREPARAM_MAX) % RECENT_COREPARAM_MAX;
+                uintptr_t cp = g_recentCoreParams[idx];
+                if (cp != 0 && intentarLeerCoreParam(cp, hpMax, true)) {
+                    // En fallback global, validar que el PK9 pertenece al jefe (no aliado) y escala plausible
+                    bool esAliadoTid = (g_playerTidSid != 0 && g_lastDecodedTidSid == g_playerTidSid);
+                    bool esMultiplo = (g_lastDecodedPk9MaxHp > 0) &&
+                        ((hpMax % g_lastDecodedPk9MaxHp == 0) || esClienteBossRaid);
+                    if (!esAliadoTid && esMultiplo) {
+                        leido = true;
+                        break;
+                    }
+                    g_vivo.coreParamEncontrado = false;
+                    g_vivo.monsNo = 0;
+                }
             }
         }
     }
@@ -1385,6 +1458,20 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
     if (!leido || g_vivo.monsNo < 1) {
         g_vivo = backup;
         return;
+    }
+
+    bool esHpTeraRaid = (g_lastDecodedPk9MaxHp > 0 && hpMax >= g_lastDecodedPk9MaxHp * 4);
+    bool esTeraRaidBoss = esClienteBossRaid || esHpTeraRaid;
+
+    // Si descubrimos que esta unidad es el jefe de una Teraincursion, limpiar posibles aliados NPC
+    // que hubieran entrado en g_enemyTeam[] antes de poblarse party[4].
+    if (esTeraRaidBoss && !backup.esTeraRaid && g_enemyTeamCount > 0) {
+        for (int i = 0; i < 6; ++i) {
+            g_enemyTeam[i] = SlotEnemigo{};
+            g_teraConfirmadaStab[i] = false;
+        }
+        g_enemyTeamCount = 0;
+        g_activeSlot = 0;
     }
 
     // Filtro anti-aliado por TID/SID y por EC de tu equipo (incluye Pokemon intercambiados!)
@@ -1425,11 +1512,13 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
         return;
     }
 
-    g_vivo.hpActual = hpCur >= 0 ? hpCur : 0;
+    g_vivo.hpActual = hpCur;
+    g_vivo.hpMax = hpMax;
+    g_vivo.esTeraRaid = esTeraRaidBoss;
 
-    // Detectar Entrenador incluso con 1 solo Pokemon:
+    // Detectar Entrenador incluso con 1 solo Pokemon (nunca en Tera Raid: el jefe es capturable 100%):
     // 1) Mas de 1 enemigo distinto (slot > 0)
-    // 2) Los 6 IVs identicos (<31): en SV trdata_array asigna IVs uniformes (0,5,10,15,20,25) a entrenadores NPC (prob. salvaje: 1/33M)
+    // 2) Los 6 IVs identicos (<31): en SV trdata_array asigna IVs uniformes (0,5,10,15,20,25) a entrenadores NPC
     // 3) Nombre de Entrenador Original (OT) valido en blockD+0x00 (salvajes tienen OT vacio)
     bool ivsUniformesEntrenador =
         (g_vivo.ivs[0] < 31) &&
@@ -1438,14 +1527,13 @@ static void registrarEnemigoEnEquipo(btl::BattleUnit* unit, void* setupParam) {
         (g_vivo.ivs[2] == g_vivo.ivs[3]) &&
         (g_vivo.ivs[3] == g_vivo.ivs[4]) &&
         (g_vivo.ivs[4] == g_vivo.ivs[5]);
-    g_vivo.esEntrenador = (slot > 0) || ivsUniformesEntrenador || g_lastDecodedHasOt;
+    g_vivo.esEntrenador = esTeraRaidBoss ? false : ((slot > 0) || ivsUniformesEntrenador || g_lastDecodedHasOt);
 
-    // Pokemon Teracristalizados salvajes fijos del mapa (Wild Tera) tienen Teratipo distinto a sus tipos base
-    // y empiezan el combate ya teracristalizados (Event_CheckDamageAffinity lo actualiza en vivo en CUALQUIER combate)
+    // En Tera Raid el jefe SIEMPRE esta teracristalizado (incluso si Tera coincide con tipo base).
+    // En Wild Tera del mapa, Teratipo es distinto a sus tipos base.
     g_vivo.teraActiva = (!g_vivo.esEntrenador)
         && (g_vivo.teraTipo >= 0 && g_vivo.teraTipo < 18)
-        && (g_vivo.teraTipo != g_vivo.tipo1)
-        && (g_vivo.teraTipo != g_vivo.tipo2);
+        && (esTeraRaidBoss || ((g_vivo.teraTipo != g_vivo.tipo1) && (g_vivo.teraTipo != g_vivo.tipo2)));
     if (g_vivo.teraActiva) {
         g_vivo.tipoActivo1  = g_vivo.teraTipo;
         g_vivo.tipoActivo2  = -1;
@@ -1505,6 +1593,31 @@ void refrescarVidaEnVivo() {
         g_obsPending = false;
         aplicarTiposObservados(g_obsT1, g_obsT2);
     }
+    // Auto-deteccion de Jefe de Teraincursion (party[4]) incluso si su Setup usa una ruta distinta a BattleUnit::Setup
+    if (g_lastMainModule && g_lastBattleEnv &&
+        isReadable(reinterpret_cast<uintptr_t>(g_lastMainModule), sizeof(btl::MainModule)) &&
+        g_lastMainModule->battleEnv == g_lastBattleEnv &&
+        isReadable(reinterpret_cast<uintptr_t>(g_lastBattleEnv), sizeof(btl::BattleEnv))) {
+        auto* pokecon = g_lastBattleEnv->pokecon;
+        if (isReadable(reinterpret_cast<uintptr_t>(pokecon), sizeof(btl::POKECON)) &&
+            pokecon->party[4].memberCount >= 1 && pokecon->party[4].memberCount <= 6) {
+            btl::BattleUnit* raidBoss = pokecon->party[4].members[0];
+            if (raidBoss && isReadable(reinterpret_cast<uintptr_t>(raidBoss), 0x710)) {
+                bool yaRegistrado = false;
+                for (int i = 0; i < g_enemyTeamCount; ++i) {
+                    if (g_enemyTeam[i].valido &&
+                        (g_enemyTeam[i].unit == raidBoss || g_enemyTeam[i].unitAlt == raidBoss)) {
+                        yaRegistrado = true;
+                        break;
+                    }
+                }
+                if (!yaRegistrado || !g_vivo.esTeraRaid) {
+                    registrarEnemigoEnEquipo(raidBoss, nullptr);
+                }
+            }
+        }
+    }
+
     if (!g_enemyUnit) return;
     if (!isReadable(reinterpret_cast<uintptr_t>(g_enemyUnit), 0x710)) {
         g_enemyUnit = nullptr;
@@ -1520,21 +1633,25 @@ void refrescarVidaEnVivo() {
     }
 
     // Leer PS desde unit principal y unitAlt (detecta dano, curacion, pociones, veneno y quemadura en vivo!)
-    short curHp = -1;
-    short maxHp = -1;
+    int curHp = -1;
+    int maxHp = -1;
     if (g_activeSlot >= 0 && g_activeSlot < 6 && g_enemyTeam[g_activeSlot].valido) {
         auto& sl = g_enemyTeam[g_activeSlot];
-        short hpA = -1, maxA = -1, hpB = -1, maxB = -1;
+        int hpA = -1, maxA = -1, hpB = -1, maxB = -1;
         if (sl.unit && isReadable(reinterpret_cast<uintptr_t>(sl.unit), 0x60)) {
             auto& fa = sl.unit->impl()->fields;
-            if (fa.hpMax > 0 && fa.hpMax <= 9999 && fa.hp >= 0 && fa.hp <= fa.hpMax) {
-                hpA = fa.hp; maxA = fa.hpMax;
+            int mA = leerHpUnitU16(fa.hpMax);
+            int cA = leerHpUnitU16(fa.hp);
+            if (mA > 0 && mA <= 65000 && cA <= mA) {
+                hpA = cA; maxA = mA;
             }
         }
         if (sl.unitAlt && isReadable(reinterpret_cast<uintptr_t>(sl.unitAlt), 0x60)) {
             auto& fb = sl.unitAlt->impl()->fields;
-            if (fb.hpMax > 0 && fb.hpMax <= 9999 && fb.hp >= 0 && fb.hp <= fb.hpMax) {
-                hpB = fb.hp; maxB = fb.hpMax;
+            int mB = leerHpUnitU16(fb.hpMax);
+            int cB = leerHpUnitU16(fb.hp);
+            if (mB > 0 && mB <= 65000 && cB <= mB) {
+                hpB = cB; maxB = mB;
             }
         }
 
@@ -1559,8 +1676,10 @@ void refrescarVidaEnVivo() {
         if (hpB >= 0) sl.lastHpAlt  = hpB;
     } else {
         auto& f = g_enemyUnit->impl()->fields;
-        if (f.hpMax > 0 && f.hpMax <= 9999 && f.hp >= 0 && f.hp <= f.hpMax) {
-            curHp = f.hp; maxHp = f.hpMax;
+        int mF = leerHpUnitU16(f.hpMax);
+        int cF = leerHpUnitU16(f.hp);
+        if (mF > 0 && mF <= 65000 && cF <= mF) {
+            curHp = cF; maxHp = mF;
         }
     }
 
@@ -1613,14 +1732,20 @@ void refrescarVidaEnVivo() {
                     return;
                 }
             }
-            // Todos derrotados: ocultar HUD tras ~3s
+            // Todos derrotados: en Tera Raid mantener HUD visible en pantalla "Atrapar / No atrapar" (~60s o hasta salir)
             g_framesZeroHp++;
-            if (g_framesZeroHp > 180) {
+            int maxZeroFrames = g_vivo.esTeraRaid ? 3600 : 180;
+            if (g_framesZeroHp > maxZeroFrames) {
                 g_vivo.enCombate = false;
             }
         } else {
             g_framesZeroHp = 0;
         }
+    } else if (g_vivo.esTeraRaid && isReadable(reinterpret_cast<uintptr_t>(mm->battleEnv->pokecon), sizeof(btl::POKECON)) &&
+               mm->battleEnv->pokecon->party[4].memberCount >= 1 &&
+               mm->battleEnv->pokecon->party[4].members[0] == g_enemyUnit) {
+        // En Tera Raid, si el juego no rellena hpMax en BattleUnit::fields, mantener HUD activo mientras party[4] siga vivo
+        sincronizarEquipoAliado();
     } else {
         g_enemyUnit = nullptr;
         g_vivo.enCombate = false;
@@ -1668,8 +1793,10 @@ HkTrampoline<void, btl::BattleUnit*, short> BattleUnitHpMinusHook =
                 g_enemyUnit = self;
                 g_vivo.detectado = true;
                 g_vivo.enCombate = true;
-                if (f.hpMax > 0) g_vivo.hpMax = f.hpMax;
-                g_vivo.hpActual = f.hp >= 0 ? f.hp : 0;
+                int mHp = leerHpUnitU16(f.hpMax);
+                int cHp = leerHpUnitU16(f.hp);
+                if (mHp > 0 && mHp <= 65000) g_vivo.hpMax = mHp;
+                if (cHp <= g_vivo.hpMax) g_vivo.hpActual = cHp;
             }
         }
     });

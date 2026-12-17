@@ -2,6 +2,16 @@
 
 Todos los cambios relevantes de **PokeHUD SV** se documentan en este archivo y se reflejan en cada GitHub Release.
 
+## [v2.2.9] - 2026-12-17
+### Corregido y Añadido / Fixed & Added
+- **Soporte completo de Teraincursiones (Tera Raids 1★–7★) en Escarlata y Púrpura v4.0.0 (y v3.0.1)**:
+  - **PS escalados del jefe Tera Raid (`x5`–`x35`)**: `intentarDecodificarPK9()` rechazaba a todos los jefes de incursión (y Dominantes Fase 2) al exigir igualdad estricta entre `BattleUnit::hpMax` escalado y el PS base del `PK9`, y el límite `<= 9999` descartaba jefes de 5★–7★. Ahora soporta lectura `uint16_t` hasta `65.000` PS y emparejamiento escalado en 2 pasadas.
+  - **Auto-detección del jefe en `pokecon->party[4]` + filtrado de los 3 aliados NPC**: en incursiones (4 entrenadores + 1 jefe), `party[0..3]` se clasifican como aliados y `party[4]` se detecta automáticamente como el jefe Tera Raid incluso si su inicialización no pasa por `BattleUnit::Setup`. Evita también resetear el HUD si un aliado se debilita y reaparece.
+  - **Visible durante todo el combate y en la pantalla "Atrapar / No atrapar"**: el HUD se mantiene visible tras derrotar al jefe (`0` PS) hasta salir de la incursión (~60s) para poder consultar **IVs (`0–31`), Naturaleza, Habilidad `[HA]`, Shiny y Veredicto de Colección** antes de elegir *Atrapar* o *No atrapar*.
+  - **UI dedicada de Teraincursión**: badge **`TERA RAID`** en los 5 idiomas, Teratipo activo garantizado (incluso cuando coincide con el tipo base), probabilidad **`RAID 100%`** garantizada y posición automática en la esquina **superior derecha** para no tapar las barras de PS de los 3 aliados.
+
+---
+
 ## [v2.2.8] - 2026-12-17
 ### Corregido / Fixed
 - **Probabilidad de captura real Gen 9 para Pokémon Escarlata y Púrpura v4.0.0 (y v3.0.1)**:

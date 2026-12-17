@@ -57,6 +57,7 @@ struct DatosEnemigoVivo {
     bool detectado = false;
     bool enCombate = false;
     bool esEntrenador = false;
+    bool esTeraRaid = false;
     bool teraActiva = false;
     EstadoBatalla estado = ESTADO_NINGUNO;
     int slotActivo = 0;
